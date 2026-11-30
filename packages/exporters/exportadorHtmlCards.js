@@ -183,6 +183,7 @@ class ExportadorHtmlCards extends ExportadorBase {
             entradas = await this.gerarScriptsDados(false, null, { comoDados: true });
         } finally {
             this.midiasGeradas = null;
+            this.imagensAusentes = null;
         }
         const te = new TextEncoder();
         return new Map([
@@ -299,6 +300,7 @@ class ExportadorHtmlCards extends ExportadorBase {
                 // Não reter strings Base64/URLs blob: nem vazá-las para outros exportadores
                 // que usam extrairDadosEntrada (Typst, LaTeX...).
                 this.midiasGeradas = null;
+                this.imagensAusentes = null;
             }
             if (cache) { cache.chave = chaveCache; cache.partes = partes; }
         }

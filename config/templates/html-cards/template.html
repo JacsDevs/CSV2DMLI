@@ -922,7 +922,17 @@
             margin-bottom: 20px;
             transition: var(--transicao);
         }
-        .modo-lista .entrada_lexical { padding: 22px 20px; }
+        .modo-lista .entrada_lexical {
+            padding: 22px 20px;
+            /* Ao rolar até uma relação, não esconder a entrada sob a app bar e o título fixo */
+            scroll-margin-top: calc(var(--app-bar-h) + 4.75rem);
+        }
+        .entrada_lexical[tabindex="-1"]:focus { outline: none; }
+        .entrada_lexical.rel-alvo { animation: rel-alvo-destaque 1.6s ease-out; }
+        @keyframes rel-alvo-destaque {
+            0%, 35% { background-color: color-mix(in srgb, var(--cor-primaria) 14%, transparent); }
+            100% { background-color: transparent; }
+        }
         .palavra_entrada { font-size: 1.6rem; font-weight: 700; color: var(--cor-primaria); }
         .item-bookmark-btn {
             position: absolute;
@@ -1574,7 +1584,7 @@
             body.densidade-2 .card-termo { font-size: 1rem; }
             body.densidade-2 .card-traducao { font-size: 0.85rem; }
 
-            .modo-lista .entrada_lexical { padding: 18px 0 20px 16px; }
+            .modo-lista .entrada_lexical { padding: 18px 0 20px 16px; scroll-margin-top: calc(var(--topo-compacto-h) + 4.75rem); }
             .palavra_entrada, .dict-headword { font-size: 1.6rem; }
             .dict-media-card { width: 85%; }
 
@@ -2789,8 +2799,9 @@
 
             if (typeof item._INDICE_ACEPCAO === 'number' && item.SIGNIFICADOS && item.SIGNIFICADOS[item._INDICE_ACEPCAO]) {
                 const sigFoco = item.SIGNIFICADOS[item._INDICE_ACEPCAO];
-                if (sigFoco.IMAGENS && sigFoco.IMAGENS.length > 0 && sigFoco.IMAGENS[0].ARQUIVO) {
-                    dados.PRIMEIRA_IMAGEM = resolverMidia(sigFoco.IMAGENS[0].ARQUIVO, 'foto');
+                const imagensFoco = urlsImagensValidas(sigFoco.IMAGENS);
+                if (imagensFoco.length > 0) {
+                    dados.PRIMEIRA_IMAGEM = imagensFoco[0];
                 }
             }
             
@@ -2833,14 +2844,16 @@
                         });
                     }
                     if (s.IMAGENS && s.IMAGENS.length > 0) {
-                        s.TEM_IMAGENS = true;
-                        if (!dados.PRIMEIRA_IMAGEM) {
-                            dados.PRIMEIRA_IMAGEM = resolverMidia(s.IMAGENS[0].ARQUIVO, 'foto');
+                        // Imagens que já falharam ao carregar (arquivo inexistente) saem dos dados:
+                        // o card e a entrada ficam como se não houvesse imagem
+                        s.IMAGENS = s.IMAGENS
+                            .filter(img => img && img.ARQUIVO)
+                            .map(img => ({ ...img, ARQUIVO: resolverMidia(img.ARQUIVO, 'foto') }))
+                            .filter(img => !imagemComFalha(img.ARQUIVO));
+                        s.TEM_IMAGENS = s.IMAGENS.length > 0;
+                        if (!dados.PRIMEIRA_IMAGEM && s.TEM_IMAGENS) {
+                            dados.PRIMEIRA_IMAGEM = s.IMAGENS[0].ARQUIVO;
                         }
-                        s.IMAGENS = s.IMAGENS.map(img => ({
-                            ...img, 
-                            ARQUIVO: resolverMidia(img.ARQUIVO, 'foto')
-                        }));
                     }
                     if (s.VIDEOS && s.VIDEOS.length > 0) {
                         s.TEM_VIDEOS = true;
@@ -3328,6 +3341,38 @@
             // Fallback: caminho relativo
             return `${pasta}/${nomeArquivo}`;
         }
+
+        // ==============================================
+        // IMAGENS INEXISTENTES
+        // ==============================================
+        // Imagem citada no CSV cujo arquivo não existe: em vez do ícone de imagem quebrada,
+        // o espaço dela some, como numa entrada sem imagem. As URLs que falharam ficam
+        // guardadas para que novas renderizações (rolagem, modal, troca de modo) já as omitam.
+        // Funções declaradas (não const) porque prepararDados pode rodar antes deste trecho.
+        function urlsComFalha() {
+            return window.__imagensComFalha || (window.__imagensComFalha = new Set());
+        }
+        function imagemComFalha(url) {
+            return !!url && urlsComFalha().has(url);
+        }
+        function urlsImagensValidas(imagens) {
+            return (imagens || [])
+                .filter(img => img && img.ARQUIVO)
+                .map(img => resolverMidia(img.ARQUIVO, 'foto'))
+                .filter(url => !imagemComFalha(url));
+        }
+        document.addEventListener('error', (e) => {
+            const img = e.target;
+            if (!img || img.tagName !== 'IMG' || img.id === 'lightbox-img') return;
+            const conteiner = img.closest('.card-media, .dict-media-card');
+            if (!conteiner) return;
+            const atributo = img.getAttribute('src');
+            if (atributo) urlsComFalha().add(atributo);
+            if (img.src) urlsComFalha().add(img.src);
+            const carrossel = conteiner.closest('.dict-media-carousel');
+            conteiner.remove();
+            if (carrossel && !carrossel.querySelector('.dict-media-card')) carrossel.remove();
+        }, true); // captura: o evento error de <img> não propaga
 
         // Converte em URL tocável: vídeo embutido ("midia:N") ou mídia de um pacote da Google Play
         // (MidiasPacotes); demais valores voltam iguais. Mídia de pacote ainda não baixado rejeita
@@ -4319,6 +4364,7 @@
         lightboxOverlay.addEventListener('click', (e) => { if (e.target === lightboxOverlay) fecharDialogo(lightboxOverlay); });
 
         function abrirLightbox(src) {
+            if (!src || imagemComFalha(src)) return;
             lightboxImg.src = src;
             lightboxImg.alt = '';
             abrirDialogo(lightboxOverlay, lightboxFechar);
@@ -4474,7 +4520,8 @@
                 abrirLightbox(e.target.src);
             }
         });
-        // Relações (entrada.tmpl e lista.tmpl): o termo relacionado abre o verbete dele
+        // Relações (entrada.tmpl e lista.tmpl): o termo relacionado leva ao verbete dele.
+        // No modal troca o conteúdo; no modo lista rola até a entrada; nos demais modos abre o modal.
         document.addEventListener('click', (e) => {
             const link = e.target.closest && e.target.closest('a.dict-rel-link[data-entrada]');
             if (!link) return;
@@ -4486,8 +4533,95 @@
                 preencherModal(alvo);
                 atualizarEstadoNavegacao();
                 modalBody.scrollTop = 0;
+            } else if (modoVisualizacao === 'lista' && irParaRelacaoNaLista(alvo, link)) {
+                // rolou até a entrada na lista
             } else {
                 abrirModal(alvo);
+            }
+        });
+
+        // ----- Navegação por relações no modo lista -----
+        function chaveDoItem(item) {
+            return String(item._CHAVE_INSTANCIA || item.ID || item.TERMO);
+        }
+
+        // Garante que a entrada esteja no DOM e visível (carrega os lotes que faltam e abre
+        // a categoria recolhida). Devolve o elemento, ou null se não estiver no filtro atual.
+        function garantirEntradaNaLista(encontrar) {
+            const indice = dadosFiltrados.findIndex(encontrar);
+            if (indice < 0) return null;
+            if (indice >= ultimoIndiceExibido) {
+                // Um lote a mais além do destino: sem conteúdo abaixo dele, a rolagem
+                // pararia no fim da página e a entrada não chegaria ao topo
+                carregarLoteFiltrado(indice + 1 + window.TAMANHO_LOTE - ultimoIndiceExibido);
+            }
+            const el = document.getElementById(`item-${chaveDoItem(dadosFiltrados[indice])}`);
+            if (!el) return null;
+            if (el.style.display === 'none' && el.dataset.caminho) {
+                window.abrirCategoriaSeColapsada(el.dataset.caminho);
+            }
+            return el;
+        }
+
+        function rolarAteEntradaDaLista(el, destacar) {
+            const semAnimacao = document.documentElement.classList.contains('a11y-sem-animacao');
+            el.scrollIntoView({ block: 'start', behavior: semAnimacao ? 'auto' : 'smooth' });
+            if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+            el.focus({ preventScroll: true });
+            if (destacar) {
+                el.classList.remove('rel-alvo');
+                void el.offsetWidth; // reinicia a animação se a mesma entrada for destacada de novo
+                el.classList.add('rel-alvo');
+                clearTimeout(el._timerRelAlvo);
+                el._timerRelAlvo = setTimeout(() => el.classList.remove('rel-alvo'), 1600);
+            }
+        }
+
+        // Rola até a entrada relacionada; registra a origem no histórico para que o
+        // "voltar" (navegador ou botão do Android) devolva a pessoa ao verbete de onde saiu.
+        function irParaRelacaoNaLista(alvo, link) {
+            const idAlvo = idDoItem(alvo);
+            const el = garantirEntradaNaLista(it => idDoItem(it) === idAlvo);
+            if (!el) return false; // fora do filtro atual: quem chamou abre o modal
+
+            const origemEl = link && link.closest('.entrada_lexical');
+            try {
+                if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+                const estadoAtual = (history.state && typeof history.state === 'object') ? history.state : {};
+                history.replaceState(Object.assign({}, estadoAtual, {
+                    relLista: {
+                        origem: origemEl ? origemEl.id : null,
+                        deslocamento: origemEl ? origemEl.getBoundingClientRect().top : 0,
+                        y: window.scrollY
+                    }
+                }), '');
+                history.pushState({ relLista: { destino: idAlvo } }, '');
+            } catch (_) { /* histórico indisponível (ex.: sandbox): segue só com a rolagem */ }
+
+            rolarAteEntradaDaLista(el, true);
+            return true;
+        }
+
+        window.addEventListener('popstate', (e) => {
+            const estado = e.state && e.state.relLista;
+            if (!estado || modoVisualizacao !== 'lista' || modalOverlay.classList.contains('ativo')) return;
+
+            if (estado.destino) { // "avançar" de volta para a entrada relacionada
+                const el = garantirEntradaNaLista(it => idDoItem(it) === estado.destino);
+                if (el) rolarAteEntradaDaLista(el, true);
+                return;
+            }
+
+            // Volta à entrada de origem, na mesma altura da tela em que estava o link
+            const chaveOrigem = estado.origem ? estado.origem.replace(/^item-/, '') : null;
+            const el = chaveOrigem ? garantirEntradaNaLista(it => chaveDoItem(it) === chaveOrigem) : null;
+            if (el) {
+                const y = el.getBoundingClientRect().top + window.scrollY - (estado.deslocamento || 0);
+                window.scrollTo({ top: Math.max(0, y), behavior: 'auto' });
+                if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+                el.focus({ preventScroll: true });
+            } else {
+                window.scrollTo({ top: estado.y || 0, behavior: 'auto' });
             }
         });
         modalBody.addEventListener('keydown', (e) => {

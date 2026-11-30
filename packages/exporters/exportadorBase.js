@@ -114,7 +114,9 @@ class ExportadorBase {
                 });
                 if (ac.IMAGENS_IDS) ac.IMAGENS_IDS.forEach(imgId => {
                     const img = banco.imagens[imgId];
-                    if (img && img.IMAGEM) {
+                    // Imagem citada no CSV mas ausente da pasta de mídias: tratada como se não
+                    // houvesse imagem (ver gerarScriptsDadosEmLotes)
+                    if (img && img.IMAGEM && !(this.imagensAusentes && this.imagensAusentes.has(img.IMAGEM))) {
                         const raw = img.IMAGEM;
                         let limpo;
                         try { limpo = decodeURIComponent(raw); } catch(e) { limpo = raw; }
@@ -237,6 +239,11 @@ class ExportadorBase {
 
         const midias = {};
         const tipos = { audio: 'audio/', imagem: 'foto/', video: 'video/' };
+        // Imagens citadas que não estão na pasta de mídias carregada. Só dá para saber isso
+        // quando as mídias são embutidas ou usadas por URL blob: (pré-visualização); com
+        // caminho relativo a pasta foto/ pode ser copiada depois, então nada é descartado.
+        this.imagensAusentes = new Set();
+        const registrarAusente = (tipo, nome) => { if (tipo === 'imagem') this.imagensAusentes.add(nome); };
         
         if (opcoesMidia.comoUrl && this.db.vfs) {
             // Tamanho das mídias locais: decide como gravar o HTML embutido (ver index.html)
@@ -251,6 +258,7 @@ class ExportadorBase {
                         if (Array.isArray(opcoesMidia.urlsCriadas)) opcoesMidia.urlsCriadas.push(url);
                         midias[nome] = url;
                     } else {
+                        registrarAusente(tipo, nome);
                         midias[nome] = (nome.includes("/") || nome.includes("\\") ? nome : prefixo + nome);
                     }
                 }
@@ -269,6 +277,7 @@ class ExportadorBase {
                     if (arquivo instanceof File || arquivo instanceof Blob) {
                         arquivosParaConverter.push({ nome, arquivo, tipo });
                     } else {
+                        registrarAusente(tipo, nome);
                         midias[nome] = (nome.includes("/") || nome.includes("\\") ? nome : prefixo + nome);
                     }
                 }
