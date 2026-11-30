@@ -922,7 +922,17 @@
             margin-bottom: 20px;
             transition: var(--transicao);
         }
-        .modo-lista .entrada_lexical { padding: 22px 20px; }
+        .modo-lista .entrada_lexical {
+            padding: 22px 20px;
+            /* Ao rolar até uma relação, não esconder a entrada sob a app bar e o título fixo */
+            scroll-margin-top: calc(var(--app-bar-h) + 4.75rem);
+        }
+        .entrada_lexical[tabindex="-1"]:focus { outline: none; }
+        .entrada_lexical.rel-alvo { animation: rel-alvo-destaque 1.6s ease-out; }
+        @keyframes rel-alvo-destaque {
+            0%, 35% { background-color: color-mix(in srgb, var(--cor-primaria) 14%, transparent); }
+            100% { background-color: transparent; }
+        }
         .palavra_entrada { font-size: 1.6rem; font-weight: 700; color: var(--cor-primaria); }
         .item-bookmark-btn {
             position: absolute;
@@ -1117,6 +1127,8 @@
         .modal-header-titulo { flex: 1; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; min-width: 0; }
         .modal-header h2 { font-size: 1.15rem; font-weight: 700; letter-spacing: -0.2px; }
         .modal-nav { display: flex; gap: 6px; }
+        .modal-header-icone { display: none; }
+        .modal-rodape { display: none; }
         .modal-nav-btn, .modal-fechar, .modal-bookmark-btn, .modal-audio-btn {
             background: var(--cor-superficie-2);
             border: 1px solid var(--cor-borda);
@@ -1572,7 +1584,7 @@
             body.densidade-2 .card-termo { font-size: 1rem; }
             body.densidade-2 .card-traducao { font-size: 0.85rem; }
 
-            .modo-lista .entrada_lexical { padding: 18px 0 20px 16px; }
+            .modo-lista .entrada_lexical { padding: 18px 0 20px 16px; scroll-margin-top: calc(var(--topo-compacto-h) + 4.75rem); }
             .palavra_entrada, .dict-headword { font-size: 1.6rem; }
             .dict-media-card { width: 85%; }
 
@@ -1604,9 +1616,30 @@
                 position: sticky;
                 top: 0;
             }
+            /* Modais globais: ícone + título à esquerda, fechar à direita */
+            .modal-header-icone { display: block; order: 1; width: 22px; height: 22px; color: var(--cor-primaria); flex-shrink: 0; }
             .modal-header-titulo { order: 2; }
-            .modal-fechar { order: 1; }
-            .modal-nav { order: 3; }
+            .modal-fechar { order: 3; }
+
+            /* Card aberto, topo: [pílula à esquerda] ... [fechar] */
+            #modal-detalhes .modal-header-titulo { flex-wrap: nowrap; }
+            #modal-detalhes #modal-titulo { display: flex; min-width: 0; max-width: 100%; }
+            #modal-detalhes #modal-titulo .categoria-verbete { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+            #modal-detalhes .modal-audio-btn { display: none !important; }
+
+            /* Card aberto, rodapé: [salvar] ... [‹ ›] — ações frequentes ao alcance do polegar */
+            #modal-detalhes .modal-body { padding-bottom: 24px; }
+            .modal-rodape {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 12px;
+                flex-shrink: 0;
+                background: var(--cor-superficie);
+                border-top: 1px solid var(--cor-borda);
+                padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+            }
+            .modal-rodape .modal-nav { gap: 12px; margin-left: auto; }
             .modal-body { padding: 16px 16px calc(24px + env(safe-area-inset-bottom)); }
 
             #btn-topo { bottom: calc(var(--tabbar-h) + 22px + env(safe-area-inset-bottom)); right: 16px; }
@@ -1694,6 +1727,9 @@
         <symbol id="ic-fechar" viewBox="0 -960 960 960"><path d="M480-437.85 277.08-234.92q-8.31 8.3-20.89 8.5-12.57.19-21.27-8.5-8.69-8.7-8.69-21.08 0-12.38 8.69-21.08L437.85-480 234.92-682.92q-8.3-8.31-8.5-20.89-.19-12.57 8.5-21.27 8.7-8.69 21.08-8.69 12.38 0 21.08 8.69L480-522.15l202.92-202.93q8.31-8.3 20.89-8.5 12.57-.19 21.27 8.5 8.69 8.7 8.69 21.08 0 12.38-8.69 21.08L522.15-480l202.93 202.92q8.3 8.31 8.5 20.89.19 12.57-8.5 21.27-8.7 8.69-21.08 8.69-12.38 0-21.08-8.69L480-437.85Z"/></symbol>
         <symbol id="ic-seta-direita" viewBox="0 -960 960 960"><path d="M593.23-480 291.92-781.31q-11.92-11.92-11.61-28.38.31-16.46 12.23-28.39Q304.46-850 320.92-850t28.39 11.92l306.23 306.85q10.84 10.85 16.07 24.31 5.24 13.46 5.24 26.92t-5.24 26.92q-5.23 13.46-16.07 24.31L348.69-121.92q-11.92 11.92-28.07 11.61-16.16-.31-28.08-12.23-11.92-11.92-11.92-28.38t11.92-28.39L593.23-480Z"/></symbol>
         <symbol id="ic-seta-esquerda" viewBox="-237.81 -960 960 960"><path d="m127.38-480 301.31 301.31q11.92 11.92 11.62 28.07-.31 16.16-12.23 28.08-11.93 11.92-28.08 11.92t-28.08-11.92L65.08-428.77Q54.23-439.62 49-453.08q-5.23-13.46-5.23-26.92T49-506.92q5.23-13.46 16.08-24.31l306.84-306.85q11.93-11.92 28.39-11.61 16.46.31 28.38 12.23 11.92 11.92 11.92 28.08 0 16.15-11.92 28.07L127.38-480Z"/></symbol>
+        <symbol id="ic-citar" viewBox="0 -960 960 960"><path d="M228-240l92-160q-66 0-113-47t-47-113q0-66 47-113t113-47q66 0 113 47t47 113q0 23-5.5 42.5T458-480L320-240h-92Zm360 0 92-160q-66 0-113-47t-47-113q0-66 47-113t113-47q66 0 113 47t47 113q0 23-5.5 42.5T818-480L680-240h-92Z"/></symbol>
+        <symbol id="ic-livro" viewBox="0 -960 960 960"><path d="M260-320q47 0 91.5 10.5T440-278v-394q-41-24-87-36t-93-12q-36 0-71.5 7T120-692v396q35-12 69.5-18t70.5-6Zm260 42q44-21 88.5-31.5T700-320q36 0 70.5 6t69.5 18v-396q-33-14-68.5-21t-71.5-7q-47 0-93 12t-87 36v394Zm-40 118q-48-38-104-59t-116-21q-42 0-82.5 11T100-198q-21 11-40.5-1T40-234v-482q0-11 5.5-21T62-752q46-24 96-36t102-12q58 0 113.5 15T480-740q51-30 106.5-45T700-800q52 0 102 12t96 36q11 5 16.5 15t5.5 21v482q0 23-19.5 35t-40.5 1q-37-20-77.5-31T700-240q-60 0-116 21t-104 59Z"/></symbol>
+        <symbol id="ic-documento" viewBox="0 -960 960 960"><path d="M320-240h320v-80H320v80Zm0-160h320v-80H320v80ZM240-80q-33 0-56.5-23.5T160-160v-640q0-33 23.5-56.5T240-880h320l240 240v480q0 33-23.5 56.5T720-80H240Zm280-520v-200H240v640h480v-440H520Z"/></symbol>
         <symbol id="ic-info" viewBox="0 -960 960 960"><path d="M480-280q8.5 0 14.25-5.75T500-300v-180q0-8.5-5.75-14.25T480-500q-8.5 0-14.25 5.75T460-480v180q0 8.5 5.75 14.25T480-280Zm0-286.15q9.46 0 16.58-7.12 7.11-7.11 7.11-16.58 0-9.46-7.11-16.57-7.12-7.12-16.58-7.12-9.46 0-16.58 7.12-7.11 7.11-7.11 16.57 0 9.47 7.11 16.58 7.12 7.12 16.58 7.12ZM480.13-120q-74.44 0-139.79-28.34t-114.48-77.42q-49.13-49.08-77.49-114.29Q120-405.25 120-479.87q0-74.44 28.34-139.79t77.42-114.48q49.08-49.13 114.29-77.49Q405.25-840 479.87-840q74.44 0 139.79 28.34t114.48 77.42q49.13 49.08 77.49 114.29Q840-554.75 840-480.13q0 74.44-28.34 139.79t-77.42 114.48q-49.08 49.13-114.29 77.49Q554.75-120 480.13-120Zm-.13-40q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Z"/></symbol>
         <symbol id="ic-chevron" viewBox="0 -960 960 960"><path d="M480-344 240-584l56-56 184 184 184-184 56 56-240 240Z"/></symbol>
         <symbol id="ic-acessibilidade" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="4.5" r="1.8" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M5 8.5l7 1.5 7-1.5M12 10v4.5M12 14.5l-3 6M12 14.5l3 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
@@ -1905,6 +1941,8 @@
                 </div>
             </div>
             <div class="modal-body" id="modal-body"></div>
+            <!-- No mobile, o JS move o .modal-nav para cá (setas na parte inferior do card) -->
+            <div class="modal-rodape" id="modal-rodape"></div>
         </div>
     </div>
 
@@ -1979,6 +2017,7 @@
                 <button class="modal-fechar" onclick="fecharModalGlobal('modal-info')" aria-label="Fechar">
                     <svg class="icone"><use href="#ic-fechar"></use></svg>
                 </button>
+                <svg class="icone modal-header-icone" aria-hidden="true"><use href="#ic-info"></use></svg>
                 <div class="modal-header-titulo"><h2 id="titulo-modal-info">Informações e introdução</h2></div>
             </div>
             <div class="modal-body modal-texto">
@@ -1997,6 +2036,7 @@
                 <button class="modal-fechar" onclick="fecharModalGlobal('modal-citar')" aria-label="Fechar">
                     <svg class="icone"><use href="#ic-fechar"></use></svg>
                 </button>
+                <svg class="icone modal-header-icone" aria-hidden="true"><use href="#ic-citar"></use></svg>
                 <div class="modal-header-titulo"><h2 id="titulo-modal-citar">Como citar</h2></div>
             </div>
             <div class="modal-body modal-texto">
@@ -2014,6 +2054,7 @@
                 <button class="modal-fechar" onclick="fecharModalGlobal('modal-referencias')" aria-label="Fechar">
                     <svg class="icone"><use href="#ic-fechar"></use></svg>
                 </button>
+                <svg class="icone modal-header-icone" aria-hidden="true"><use href="#ic-livro"></use></svg>
                 <div class="modal-header-titulo"><h2 id="titulo-modal-referencias">Referências</h2></div>
             </div>
             <div class="modal-body modal-texto" id="modal-referencias-corpo">
@@ -2028,6 +2069,7 @@
                 <button class="modal-fechar" onclick="fecharModalGlobal('modal-licenca')" aria-label="Fechar">
                     <svg class="icone"><use href="#ic-fechar"></use></svg>
                 </button>
+                <svg class="icone modal-header-icone" aria-hidden="true"><use href="#ic-documento"></use></svg>
                 <div class="modal-header-titulo"><h2 id="titulo-modal-licenca">Licença</h2></div>
             </div>
             <div class="modal-body modal-texto" id="modal-licenca-corpo">
@@ -2222,6 +2264,28 @@
         const modalFechar = document.getElementById('modal-fechar');
         const modalAnterior = document.getElementById('modal-anterior');
         const modalProximo = document.getElementById('modal-proximo');
+
+        // No mobile, salvar e as setas de navegação ficam no rodapé do card; no desktop, no cabeçalho.
+        (function posicionarNavModal() {
+            const nav = modalAnterior.parentElement;
+            const header = nav.parentElement;
+            const salvar = document.getElementById('modal-bookmark-btn');
+            const tituloWrap = salvar.parentElement;
+            const rodape = document.getElementById('modal-rodape');
+            const mq = window.matchMedia('(max-width: 768px)');
+            const aplicar = () => {
+                if (mq.matches) {
+                    if (salvar.parentElement !== rodape) rodape.appendChild(salvar);
+                    if (nav.parentElement !== rodape) rodape.appendChild(nav);
+                } else {
+                    if (salvar.parentElement !== tituloWrap) tituloWrap.appendChild(salvar);
+                    if (nav.parentElement !== header) header.appendChild(nav);
+                }
+            };
+            aplicar();
+            if (mq.addEventListener) mq.addEventListener('change', aplicar);
+            else if (mq.addListener) mq.addListener(aplicar);
+        })();
         const sentinela = document.getElementById('scroll-sentinela');
 
         // Estado da busca/filtro
@@ -2735,8 +2799,9 @@
 
             if (typeof item._INDICE_ACEPCAO === 'number' && item.SIGNIFICADOS && item.SIGNIFICADOS[item._INDICE_ACEPCAO]) {
                 const sigFoco = item.SIGNIFICADOS[item._INDICE_ACEPCAO];
-                if (sigFoco.IMAGENS && sigFoco.IMAGENS.length > 0 && sigFoco.IMAGENS[0].ARQUIVO) {
-                    dados.PRIMEIRA_IMAGEM = resolverMidia(sigFoco.IMAGENS[0].ARQUIVO, 'foto');
+                const imagensFoco = urlsImagensValidas(sigFoco.IMAGENS);
+                if (imagensFoco.length > 0) {
+                    dados.PRIMEIRA_IMAGEM = imagensFoco[0];
                 }
             }
             
@@ -2779,14 +2844,16 @@
                         });
                     }
                     if (s.IMAGENS && s.IMAGENS.length > 0) {
-                        s.TEM_IMAGENS = true;
-                        if (!dados.PRIMEIRA_IMAGEM) {
-                            dados.PRIMEIRA_IMAGEM = resolverMidia(s.IMAGENS[0].ARQUIVO, 'foto');
+                        // Imagens que já falharam ao carregar (arquivo inexistente) saem dos dados:
+                        // o card e a entrada ficam como se não houvesse imagem
+                        s.IMAGENS = s.IMAGENS
+                            .filter(img => img && img.ARQUIVO)
+                            .map(img => ({ ...img, ARQUIVO: resolverMidia(img.ARQUIVO, 'foto') }))
+                            .filter(img => !imagemComFalha(img.ARQUIVO));
+                        s.TEM_IMAGENS = s.IMAGENS.length > 0;
+                        if (!dados.PRIMEIRA_IMAGEM && s.TEM_IMAGENS) {
+                            dados.PRIMEIRA_IMAGEM = s.IMAGENS[0].ARQUIVO;
                         }
-                        s.IMAGENS = s.IMAGENS.map(img => ({
-                            ...img, 
-                            ARQUIVO: resolverMidia(img.ARQUIVO, 'foto')
-                        }));
                     }
                     if (s.VIDEOS && s.VIDEOS.length > 0) {
                         s.TEM_VIDEOS = true;
@@ -3274,6 +3341,38 @@
             // Fallback: caminho relativo
             return `${pasta}/${nomeArquivo}`;
         }
+
+        // ==============================================
+        // IMAGENS INEXISTENTES
+        // ==============================================
+        // Imagem citada no CSV cujo arquivo não existe: em vez do ícone de imagem quebrada,
+        // o espaço dela some, como numa entrada sem imagem. As URLs que falharam ficam
+        // guardadas para que novas renderizações (rolagem, modal, troca de modo) já as omitam.
+        // Funções declaradas (não const) porque prepararDados pode rodar antes deste trecho.
+        function urlsComFalha() {
+            return window.__imagensComFalha || (window.__imagensComFalha = new Set());
+        }
+        function imagemComFalha(url) {
+            return !!url && urlsComFalha().has(url);
+        }
+        function urlsImagensValidas(imagens) {
+            return (imagens || [])
+                .filter(img => img && img.ARQUIVO)
+                .map(img => resolverMidia(img.ARQUIVO, 'foto'))
+                .filter(url => !imagemComFalha(url));
+        }
+        document.addEventListener('error', (e) => {
+            const img = e.target;
+            if (!img || img.tagName !== 'IMG' || img.id === 'lightbox-img') return;
+            const conteiner = img.closest('.card-media, .dict-media-card');
+            if (!conteiner) return;
+            const atributo = img.getAttribute('src');
+            if (atributo) urlsComFalha().add(atributo);
+            if (img.src) urlsComFalha().add(img.src);
+            const carrossel = conteiner.closest('.dict-media-carousel');
+            conteiner.remove();
+            if (carrossel && !carrossel.querySelector('.dict-media-card')) carrossel.remove();
+        }, true); // captura: o evento error de <img> não propaga
 
         // Converte em URL tocável: vídeo embutido ("midia:N") ou mídia de um pacote da Google Play
         // (MidiasPacotes); demais valores voltam iguais. Mídia de pacote ainda não baixado rejeita
@@ -4265,6 +4364,7 @@
         lightboxOverlay.addEventListener('click', (e) => { if (e.target === lightboxOverlay) fecharDialogo(lightboxOverlay); });
 
         function abrirLightbox(src) {
+            if (!src || imagemComFalha(src)) return;
             lightboxImg.src = src;
             lightboxImg.alt = '';
             abrirDialogo(lightboxOverlay, lightboxFechar);
@@ -4420,7 +4520,8 @@
                 abrirLightbox(e.target.src);
             }
         });
-        // Relações (entrada.tmpl e lista.tmpl): o termo relacionado abre o verbete dele
+        // Relações (entrada.tmpl e lista.tmpl): o termo relacionado leva ao verbete dele.
+        // No modal troca o conteúdo; no modo lista rola até a entrada; nos demais modos abre o modal.
         document.addEventListener('click', (e) => {
             const link = e.target.closest && e.target.closest('a.dict-rel-link[data-entrada]');
             if (!link) return;
@@ -4432,8 +4533,95 @@
                 preencherModal(alvo);
                 atualizarEstadoNavegacao();
                 modalBody.scrollTop = 0;
+            } else if (modoVisualizacao === 'lista' && irParaRelacaoNaLista(alvo, link)) {
+                // rolou até a entrada na lista
             } else {
                 abrirModal(alvo);
+            }
+        });
+
+        // ----- Navegação por relações no modo lista -----
+        function chaveDoItem(item) {
+            return String(item._CHAVE_INSTANCIA || item.ID || item.TERMO);
+        }
+
+        // Garante que a entrada esteja no DOM e visível (carrega os lotes que faltam e abre
+        // a categoria recolhida). Devolve o elemento, ou null se não estiver no filtro atual.
+        function garantirEntradaNaLista(encontrar) {
+            const indice = dadosFiltrados.findIndex(encontrar);
+            if (indice < 0) return null;
+            if (indice >= ultimoIndiceExibido) {
+                // Um lote a mais além do destino: sem conteúdo abaixo dele, a rolagem
+                // pararia no fim da página e a entrada não chegaria ao topo
+                carregarLoteFiltrado(indice + 1 + window.TAMANHO_LOTE - ultimoIndiceExibido);
+            }
+            const el = document.getElementById(`item-${chaveDoItem(dadosFiltrados[indice])}`);
+            if (!el) return null;
+            if (el.style.display === 'none' && el.dataset.caminho) {
+                window.abrirCategoriaSeColapsada(el.dataset.caminho);
+            }
+            return el;
+        }
+
+        function rolarAteEntradaDaLista(el, destacar) {
+            const semAnimacao = document.documentElement.classList.contains('a11y-sem-animacao');
+            el.scrollIntoView({ block: 'start', behavior: semAnimacao ? 'auto' : 'smooth' });
+            if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+            el.focus({ preventScroll: true });
+            if (destacar) {
+                el.classList.remove('rel-alvo');
+                void el.offsetWidth; // reinicia a animação se a mesma entrada for destacada de novo
+                el.classList.add('rel-alvo');
+                clearTimeout(el._timerRelAlvo);
+                el._timerRelAlvo = setTimeout(() => el.classList.remove('rel-alvo'), 1600);
+            }
+        }
+
+        // Rola até a entrada relacionada; registra a origem no histórico para que o
+        // "voltar" (navegador ou botão do Android) devolva a pessoa ao verbete de onde saiu.
+        function irParaRelacaoNaLista(alvo, link) {
+            const idAlvo = idDoItem(alvo);
+            const el = garantirEntradaNaLista(it => idDoItem(it) === idAlvo);
+            if (!el) return false; // fora do filtro atual: quem chamou abre o modal
+
+            const origemEl = link && link.closest('.entrada_lexical');
+            try {
+                if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+                const estadoAtual = (history.state && typeof history.state === 'object') ? history.state : {};
+                history.replaceState(Object.assign({}, estadoAtual, {
+                    relLista: {
+                        origem: origemEl ? origemEl.id : null,
+                        deslocamento: origemEl ? origemEl.getBoundingClientRect().top : 0,
+                        y: window.scrollY
+                    }
+                }), '');
+                history.pushState({ relLista: { destino: idAlvo } }, '');
+            } catch (_) { /* histórico indisponível (ex.: sandbox): segue só com a rolagem */ }
+
+            rolarAteEntradaDaLista(el, true);
+            return true;
+        }
+
+        window.addEventListener('popstate', (e) => {
+            const estado = e.state && e.state.relLista;
+            if (!estado || modoVisualizacao !== 'lista' || modalOverlay.classList.contains('ativo')) return;
+
+            if (estado.destino) { // "avançar" de volta para a entrada relacionada
+                const el = garantirEntradaNaLista(it => idDoItem(it) === estado.destino);
+                if (el) rolarAteEntradaDaLista(el, true);
+                return;
+            }
+
+            // Volta à entrada de origem, na mesma altura da tela em que estava o link
+            const chaveOrigem = estado.origem ? estado.origem.replace(/^item-/, '') : null;
+            const el = chaveOrigem ? garantirEntradaNaLista(it => chaveDoItem(it) === chaveOrigem) : null;
+            if (el) {
+                const y = el.getBoundingClientRect().top + window.scrollY - (estado.deslocamento || 0);
+                window.scrollTo({ top: Math.max(0, y), behavior: 'auto' });
+                if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+                el.focus({ preventScroll: true });
+            } else {
+                window.scrollTo({ top: estado.y || 0, behavior: 'auto' });
             }
         });
         modalBody.addEventListener('keydown', (e) => {
