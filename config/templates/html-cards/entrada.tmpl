@@ -1,73 +1,87 @@
+<!-- Verbete aberto no modal. Mesma marcação e classes .dict-* do lista.tmpl:
+     mudanças visuais vão para o CSS do template.html, não para estilos inline.
+     Fica de fora: o marcador de salvar e a categoria, que o cabeçalho do modal já mostra. -->
 <div class="dict-entry">
-    <!-- CABEÇALHO -->
     <header class="dict-header">
-        
         <div class="dict-headword-container">
             {{#MODO_PORTUGUES}}
             <div class="dict-traducao-topo">{{ TRADUCAO_DESTAQUE }}</div>
             {{/MODO_PORTUGUES}}
-            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px;">
+            <div class="dict-headword-linha">
                 {{#TEM_TERMOS_MISTOS}}
                 {{#TERMOS_MISTOS}}
-                <div style="display: flex; align-items: center; gap: 8px;">
-                    <h1 class="dict-headword" style="margin: 0; color: #15803d; font-weight: bold;">{{ TERMO_PARTE }}</h1>
+                <div class="dict-termo-parte">
+                    {{#NAO_E_O_PRIMEIRO}}<span class="dict-headword dict-termo-sep" aria-hidden="true">~</span>{{/NAO_E_O_PRIMEIRO}}
+                    <h2 class="dict-headword">{{ TERMO_PARTE }}</h2>
                     {{#TEM_AUDIO}}
-                    <button type="button" class="btn-audio" title="Ouvir pronúncia" aria-label="Ouvir pronúncia" onclick="event.stopPropagation(); tocarAudio('{{ URL }}', this)">
+                    <button type="button" class="btn-audio" title="Ouvir pronúncia" aria-label="Ouvir pronúncia de {{ TERMO_PARTE }}" onclick="event.stopPropagation(); window.tocarAudio('{{ URL }}', this)">
                         <svg class="icone" aria-hidden="true"><use href="#ic-som"></use></svg>
                     </button>
                     {{/TEM_AUDIO}}
                     {{#TEM_VIDEO}}
-                    <button type="button" class="btn-audio btn-video" title="Assistir pronúncia" aria-label="Assistir pronúncia" onclick="event.stopPropagation(); abrirModalVideoEntrada('{{ URL }}', this)">
+                    <button type="button" class="btn-audio btn-video" title="Assistir pronúncia" aria-label="Assistir pronúncia de {{ TERMO_PARTE }}" onclick="event.stopPropagation(); window.abrirModalVideoEntrada('{{ URL }}', this)">
                         <svg class="icone" aria-hidden="true"><use href="#ic-play"></use></svg>
                     </button>
                     {{/TEM_VIDEO}}
                 </div>
-                {{#NAO_E_O_ULTIMO}}<span style="color: #15803d; font-size: 1.5rem; font-weight: bold; margin: 0 4px;">~</span>{{/NAO_E_O_ULTIMO}}
                 {{/TERMOS_MISTOS}}
                 {{/TEM_TERMOS_MISTOS}}
-                
+
                 {{#NAO_TEM_TERMOS_MISTOS}}
-                <h1 class="dict-headword" style="margin: 0; color: #15803d; font-weight: bold;">{{ TERMO }}</h1>
+                <h2 class="dict-headword">{{ TERMO }}</h2>
                 {{#AUDIOS_ARRAY}}
                 {{#TEM_AUDIO}}
-                <button type="button" class="btn-audio" title="Ouvir pronúncia" aria-label="Ouvir pronúncia" onclick="event.stopPropagation(); tocarAudio('{{ URL }}', this)">
+                <button type="button" class="btn-audio" title="Ouvir pronúncia" aria-label="Ouvir pronúncia de {{ TERMO }}" onclick="event.stopPropagation(); window.tocarAudio('{{ URL }}', this)">
                     <svg class="icone" aria-hidden="true"><use href="#ic-som"></use></svg>
                 </button>
                 {{/TEM_AUDIO}}
                 {{#TEM_VIDEO}}
-                <button type="button" class="btn-audio btn-video" title="Assistir pronúncia" aria-label="Assistir pronúncia" onclick="event.stopPropagation(); abrirModalVideoEntrada('{{ URL }}', this)">
+                <button type="button" class="btn-audio btn-video" title="Assistir pronúncia" aria-label="Assistir pronúncia de {{ TERMO }}" onclick="event.stopPropagation(); window.abrirModalVideoEntrada('{{ URL }}', this)">
                     <svg class="icone" aria-hidden="true"><use href="#ic-play"></use></svg>
                 </button>
                 {{/TEM_VIDEO}}
                 {{/AUDIOS_ARRAY}}
                 {{/NAO_TEM_TERMOS_MISTOS}}
             </div>
-            
-            <div class="dict-variations-tray" style="margin-bottom: 12px;">
+
+            {{#TEM_VARIACOES_TRAY}}
+            <div class="dict-variations-tray">
                 {{#TEM_INFO_GERAL}}
-                    {{#CLASSE}}<span class="dict-audio-chip classe-gramatical" style="background:transparent; border:none; padding:0;"><em>{{ CLASSE }}</em></span>{{/CLASSE}}
+                    {{#CLASSE}}<span class="tag classe-gramatical">{{ CLASSE }}</span>{{/CLASSE}}
                 {{/TEM_INFO_GERAL}}
 
-            {{#TEM_PRONUNCIA}}
-            {{#FONEMICA}}<span class="dict-audio-chip transcricao-fonetica" style="pointer-events: none; background: transparent; border: none;"><span class="dict-chip-ipa">{{ FONEMICA }}</span></span>{{/FONEMICA}}
-            {{#FONETICA}}<span class="dict-audio-chip transcricao-fonetica" style="pointer-events: none; background: transparent; border: none;"><span class="dict-chip-ipa">{{ FONETICA }}</span></span>{{/FONETICA}}
-            {{/TEM_PRONUNCIA}}
+                {{#AUDIOS_ADICIONAIS}}
+                {{#TEM_AUDIO}}
+                <button type="button" class="btn-audio btn-audio-sm" title="Ouvir variação" aria-label="Ouvir variação" onclick="event.stopPropagation(); window.tocarAudio('{{ URL }}', this)">
+                    <svg class="icone" aria-hidden="true"><use href="#ic-som"></use></svg>
+                </button>
+                {{/TEM_AUDIO}}
+                {{#TEM_VIDEO}}
+                <button type="button" class="btn-audio btn-video btn-audio-sm" title="Assistir variação" aria-label="Assistir variação" onclick="event.stopPropagation(); window.abrirModalVideoEntrada('{{ URL }}', this)">
+                    <svg class="icone" aria-hidden="true"><use href="#ic-play"></use></svg>
+                </button>
+                {{/TEM_VIDEO}}
+                {{/AUDIOS_ADICIONAIS}}
+
+                {{#TEM_PRONUNCIA}}
+                {{#FONEMICA}}<span class="dict-audio-chip transcricao-fonetica"><span class="dict-chip-ipa">{{ FONEMICA }}</span></span>{{/FONEMICA}}
+                {{#FONETICA}}<span class="dict-audio-chip transcricao-fonetica"><span class="dict-chip-ipa">{{ FONETICA }}</span></span>{{/FONETICA}}
+                {{/TEM_PRONUNCIA}}
+            </div>
+            {{/TEM_VARIACOES_TRAY}}
         </div>
-        
+
         {{#DESCRICAO_ENTRADA}}
-        <div style="margin-bottom: 16px; font-size: 0.95rem; color: #475569; line-height: 1.5;">
-            {{ DESCRICAO_ENTRADA }}
-        </div>
+        <p class="dict-descricao-entrada">{{ DESCRICAO_ENTRADA }}</p>
         {{/DESCRICAO_ENTRADA}}
     </header>
 
-    <!-- SIGNIFICADOS E MÍDIAS (CARTÕES) -->
     {{#SIGNIFICADOS}}
     <article class="dict-sense-card">
         <div class="dict-sense-header">
             <span class="dict-sense-number">{{ NUMERO_PONTO }}</span>
             {{#TRADUCAO}}<span class="dict-sense-translation">{{ TRADUCAO }}</span>{{/TRADUCAO}}
-            {{#DESCRICAO}}<span class="dict-sense-definition" style="margin-left: 8px;">{{ DESCRICAO }}</span>{{/DESCRICAO}}
+            {{#DESCRICAO}}<span class="dict-sense-definition">{{ DESCRICAO }}</span>{{/DESCRICAO}}
         </div>
 
         {{#TEM_EXEMPLOS}}
@@ -75,9 +89,9 @@
             {{#EXEMPLOS}}
             <li class="dict-example-item">
                 <div class="dict-ex-source">
-                    <span style="color: #15803d; font-weight: bold;">{{ TRANS }}</span>
+                    <span class="vernaculo">{{ TRANS }}</span>
                     {{#AUDIOS_ARRAY}}
-                    <button type="button" class="btn-audio btn-audio-sm" style="margin-left: 4px;" title="Ouvir pronúncia" aria-label="Ouvir pronúncia" onclick="event.stopPropagation(); tocarAudio('{{ URL }}', this)">
+                    <button type="button" class="btn-audio btn-audio-sm" title="Ouvir exemplo" aria-label="Ouvir exemplo" onclick="event.stopPropagation(); window.tocarAudio('{{ URL }}', this)">
                         <svg class="icone" aria-hidden="true"><use href="#ic-som"></use></svg>
                     </button>
                     {{/AUDIOS_ARRAY}}
@@ -91,7 +105,7 @@
         {{#TEM_IMAGENS}}
         <div class="dict-media-carousel">
             {{#IMAGENS}}
-            <figure class="dict-media-card" onclick="abrirLightbox('{{ ARQUIVO }}')">
+            <figure class="dict-media-card" onclick="event.stopPropagation(); abrirLightbox('{{ ARQUIVO }}')">
                 <img src="{{ ARQUIVO }}" alt="{{ LEGENDA }}" loading="lazy">
                 {{#LEGENDA}}<figcaption>{{ LEGENDA }}</figcaption>{{/LEGENDA}}
             </figure>
@@ -103,7 +117,7 @@
         <div class="dict-media-carousel">
             {{#VIDEOS}}
             <figure class="dict-media-card">
-                <video controls preload="none" loading="lazy">
+                <video controls preload="none" onclick="event.stopPropagation()">
                     <source src="{{ ARQUIVO }}" type="video/mp4">
                 </video>
             </figure>
@@ -112,38 +126,38 @@
         {{/TEM_VIDEOS}}
 
         {{#TEM_EXTRAS}}
-        <div style="margin-top: 16px;">
+        <div class="dict-extras">
             {{#EXTRAS}}
-            <div style="background: #fef9c3; color: #854d0e; padding: 12px; border-radius: 8px; font-size: 0.95rem; margin-bottom: 8px;">{{ TEXTO }}</div>
+            <div class="dict-extra">{{ TEXTO }}</div>
             {{/EXTRAS}}
         </div>
         {{/TEM_EXTRAS}}
 
-        <!-- TEXTOS ESTRUTURADOS -->
+        <!-- TEXTOS ESTRUTURADOS: ficam dentro de SIGNIFICADOS (ver REGRAS_RENDERING_CONTEXTO.md) -->
         {{#TEXTOS_ESTRUTURADOS}}
-        <div class="dict-text-card" id="texto_{{ ID_TEXTO }}" style="margin-top: 16px;">
-            <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 12px;">
-                <strong style="font-size: 1.1rem;">📄 {{ TITULO_EXIBICAO_FALLBACK }}</strong>
-                <button type="button" class="btn-audio btn-audio-sm toca-texto-btn" onclick='tocaTexto(this, "texto_{{ ID_TEXTO }}")' title="Tocar texto" aria-label="Tocar texto">
+        <div class="dict-text-card" id="texto_{{ ID_TEXTO }}">
+            <div class="dict-text-cabecalho">
+                <strong class="dict-text-titulo">{{ TITULO_EXIBICAO_FALLBACK }}</strong>
+                <button type="button" class="btn-audio btn-audio-sm toca-texto-btn" onclick="event.stopPropagation(); tocaTexto(this, 'texto_{{ ID_TEXTO }}')" title="Tocar texto" aria-label="Tocar texto">
                     <svg class="icone" aria-hidden="true"><use href="#ic-som"></use></svg>
                 </button>
             </div>
-            {{#TEXTO_NAO_LITERAL}}<div style="font-style: italic; color: #64748b; margin-bottom: 16px;">{{ TEXTO_NAO_LITERAL }}</div>{{/TEXTO_NAO_LITERAL}}
+            {{#TEXTO_NAO_LITERAL}}<div class="dict-text-nao-literal">{{ TEXTO_NAO_LITERAL }}</div>{{/TEXTO_NAO_LITERAL}}
 
             {{#VARIACOES}}
             <div>
                 {{#FRASES}}
-                <div class="dict-text-phrase frase-item" onclick="playAudio_frase(this)" style="display: flex; flex-direction: column; gap: 4px;">
-                    {{#AUDIO_ARQUIVO}}<audio src="{{ AUDIO_ARQUIVO }}" preload="none" style="display: none;"></audio>{{/AUDIO_ARQUIVO}}
-                    <div style="display: flex; align-items: center; gap: 8px;">
-                        <span style="color: #15803d; font-weight: bold;">{{ ORIGINAL }}</span>
+                <div class="dict-text-phrase frase-item" onclick="event.stopPropagation(); playAudio_frase(this)">
+                    {{#AUDIO_ARQUIVO}}<audio src="{{ AUDIO_ARQUIVO }}" preload="none" hidden></audio>{{/AUDIO_ARQUIVO}}
+                    <div class="dict-text-frase-linha">
+                        <span class="texto-frase">{{ ORIGINAL }}</span>
                         {{#AUDIO_ARQUIVO}}
                         <button type="button" class="btn-audio btn-audio-sm" title="Ouvir frase" aria-label="Ouvir frase">
                             <svg class="icone" aria-hidden="true"><use href="#ic-som"></use></svg>
                         </button>
                         {{/AUDIO_ARQUIVO}}
                     </div>
-                    {{#TRADUCAO}}<div style="font-size: 0.9rem; color: #64748b;">{{ TRADUCAO }}</div>{{/TRADUCAO}}
+                    {{#TRADUCAO}}<div class="dict-ex-target">{{ TRADUCAO }}</div>{{/TRADUCAO}}
                 </div>
                 {{/FRASES}}
             </div>
@@ -154,10 +168,10 @@
     {{/SIGNIFICADOS}}
 
     {{#TEM_RELACOES}}
-    <footer class="dict-relacoes" style="margin-top: 16px; padding-top: 16px; border-top: 1px solid #e2e8f0; font-size: 0.95rem;">
+    <footer class="dict-relacoes">
         {{#RELACOES}}
-        <div style="margin: 2px 0;">
-            <span style="font-weight: 600; color: #64748b; margin-right: 8px;">{{ ROTULO }}:</span>{{#ITENS}}{{#ALVO}}<a href="#" class="dict-rel-link" data-entrada="{{ ALVO }}" style="color: var(--cor-primaria); font-weight: 500;">{{ TERMO }}</a>{{/ALVO}}{{#SEM_ALVO}}<span style="color: var(--cor-primaria); font-weight: 500;">{{ TERMO }}</span>{{/SEM_ALVO}}{{ VIRGULA }}{{/ITENS}}
+        <div class="dict-rel-linha">
+            <span class="dict-rel-rotulo">{{ ROTULO }}:</span>{{#ITENS}}{{#ALVO}}<a href="#" class="dict-rel-link vernaculo" data-entrada="{{ ALVO }}">{{ TERMO }}</a>{{/ALVO}}{{#SEM_ALVO}}<span class="dict-rel-termo vernaculo">{{ TERMO }}</span>{{/SEM_ALVO}}{{ VIRGULA }}{{/ITENS}}
         </div>
         {{/RELACOES}}
     </footer>

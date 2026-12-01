@@ -1,19 +1,23 @@
+<!-- Verbete no modo lista. Mesma marcação e classes .dict-* do entrada.tmpl (modal):
+     mudanças visuais vão para o CSS do template.html, não para estilos inline.
+     Só na lista: o marcador de salvar e a pílula de categoria (ordem A–Z e Salvos). -->
 <button type="button" class="item-bookmark-btn" title="Salvar item" aria-label="Salvar item">
-    <svg class="bookmark-icon-add" xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="m480-261.54-158.77 68.15q-36.15 15.46-68.69-5.92Q220-220.69 220-259.46v-488.23Q220-778 241-799q21-21 51.31-21H490q12.77 0 21.38 8.62Q520-802.77 520-790t-8.62 21.38Q502.77-760 490-760H292.31q-4.62 0-8.46 3.85-3.85 3.84-3.85 8.46v486.84q0 6.54 5.58 10.39 5.57 3.84 11.73 1.15L480-328l182.69 78.69q6.16 2.69 11.73-1.15 5.58-3.85 5.58-10.39V-490q0-12.77 8.62-21.38Q697.23-520 710-520t21.38 8.62Q740-502.77 740-490v230.54q0 38.77-32.54 60.15-32.54 21.38-68.69 5.92L480-261.54ZM480-760H280h240-40Zm200 80h-50q-12.77 0-21.38-8.62Q600-697.23 600-710t8.62-21.38Q617.23-740 630-740h50v-50q0-12.77 8.62-21.38Q697.23-820 710-820t21.38 8.62Q740-802.77 740-790v50h50q12.77 0 21.38 8.62Q820-722.77 820-710t-8.62 21.38Q802.77-680 790-680h-50v50q0 12.77-8.62 21.38Q722.77-600 710-600t-21.38-8.62Q680-617.23 680-630v-50Z"/></svg>
-    <svg class="bookmark-icon-added" xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="m698.77-684.54 119.92-120.3q8.92-9.31 21.19-9.31 12.27 0 21.58 9.31 9.31 9.3 9.31 21.38 0 12.08-9.31 21.38L724.08-625.31q-10.85 10.85-25.31 10.85-14.46 0-25.31-10.85l-52.77-52.77q-8.31-8.3-8.31-20.57t8.31-21.19q8.92-9.31 21.39-9.12 12.46.19 21.38 9.12l35.31 35.3ZM480-261.54l-158.77 68.15q-36.15 15.46-68.69-5.92Q220-220.69 220-259.46v-488.23q0-29.92 21.19-51.12Q262.39-820 292.31-820h213.84q16.47 0 24.5 14.27 8.04 14.27 1.2 29.73-6.23 15.85-9.04 31.69Q520-728.46 520-710q0 70.85 45.88 123.73 45.89 52.89 114.12 63.42 7.38 1.23 13.23 1.54 5.85.31 11.38.31 14.7.38 25.04 9.92Q740-501.54 740-487.46v228q0 38.77-32.54 60.15-32.54 21.38-68.69 5.92L480-261.54Z"/></svg>
+    <svg class="icone bookmark-icon-add" aria-hidden="true"><use href="#ic-salvo"></use></svg>
+    <svg class="icone bookmark-icon-added" aria-hidden="true"><use href="#ic-salvo-marcado"></use></svg>
 </button>
 
 <div class="entrada_div">
-    <div class="dict-entry lista-linear-view" >
+    <div class="dict-entry lista-linear-view">
         <header class="dict-header">
             <div class="dict-headword-container">
                 {{#MODO_PORTUGUES}}
                 <div class="dict-traducao-topo">{{ TRADUCAO_DESTAQUE }}</div>
                 {{/MODO_PORTUGUES}}
-                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <div class="dict-headword-linha">
                     {{#TEM_TERMOS_MISTOS}}
                     {{#TERMOS_MISTOS}}
-                    <div style="display: flex; align-items: center; gap: 8px;">
+                    <div class="dict-termo-parte">
+                        {{#NAO_E_O_PRIMEIRO}}<span class="dict-headword dict-termo-sep" aria-hidden="true">~</span>{{/NAO_E_O_PRIMEIRO}}
                         <h2 class="dict-headword">{{ TERMO_PARTE }}</h2>
                         {{#TEM_AUDIO}}
                         <button type="button" class="btn-audio" title="Ouvir pronúncia" aria-label="Ouvir pronúncia de {{ TERMO_PARTE }}" onclick="event.stopPropagation(); window.tocarAudio('{{ URL }}', this)">
@@ -26,7 +30,6 @@
                         </button>
                         {{/TEM_VIDEO}}
                     </div>
-                    {{#NAO_E_O_ULTIMO}}<span class="dict-headword" style="opacity: 0.5;">~</span>{{/NAO_E_O_ULTIMO}}
                     {{/TERMOS_MISTOS}}
                     {{/TEM_TERMOS_MISTOS}}
 
@@ -76,6 +79,10 @@
                 </div>
                 {{/TEM_VARIACOES_TRAY}}
             </div>
+
+            {{#DESCRICAO_ENTRADA}}
+            <p class="dict-descricao-entrada">{{ DESCRICAO_ENTRADA }}</p>
+            {{/DESCRICAO_ENTRADA}}
         </header>
 
         {{#SIGNIFICADOS}}
@@ -91,7 +98,7 @@
                 {{#EXEMPLOS}}
                 <li class="dict-example-item">
                     <div class="dict-ex-source">
-                        <span>{{ TRANS }}</span>
+                        <span class="vernaculo">{{ TRANS }}</span>
                         {{#AUDIOS_ARRAY}}
                         <button type="button" class="btn-audio btn-audio-sm" title="Ouvir exemplo" aria-label="Ouvir exemplo" onclick="event.stopPropagation(); window.tocarAudio('{{ URL }}', this)">
                             <svg class="icone" aria-hidden="true"><use href="#ic-som"></use></svg>
@@ -119,7 +126,7 @@
             <div class="dict-media-carousel">
                 {{#VIDEOS}}
                 <figure class="dict-media-card">
-                    <video controls preload="none" loading="lazy" onclick="event.stopPropagation()">
+                    <video controls preload="none" onclick="event.stopPropagation()">
                         <source src="{{ ARQUIVO }}" type="video/mp4">
                     </video>
                 </figure>
@@ -128,37 +135,38 @@
             {{/TEM_VIDEOS}}
 
             {{#TEM_EXTRAS}}
-            <div style="margin-top: 14px;">
+            <div class="dict-extras">
                 {{#EXTRAS}}
                 <div class="dict-extra">{{ TEXTO }}</div>
                 {{/EXTRAS}}
             </div>
             {{/TEM_EXTRAS}}
 
+            <!-- TEXTOS ESTRUTURADOS: ficam dentro de SIGNIFICADOS (ver REGRAS_RENDERING_CONTEXTO.md) -->
             {{#TEXTOS_ESTRUTURADOS}}
-            <div class="dict-text-card" id="texto_{{ ID_TEXTO }}" style="margin-top: 14px;">
-                <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 12px;">
-                    <strong style="font-size: 1.02rem;">{{ TITULO_EXIBICAO_FALLBACK }}</strong>
+            <div class="dict-text-card" id="texto_{{ ID_TEXTO }}">
+                <div class="dict-text-cabecalho">
+                    <strong class="dict-text-titulo">{{ TITULO_EXIBICAO_FALLBACK }}</strong>
                     <button type="button" class="btn-audio btn-audio-sm toca-texto-btn" onclick="event.stopPropagation(); tocaTexto(this, 'texto_{{ ID_TEXTO }}')" title="Tocar texto" aria-label="Tocar texto">
                         <svg class="icone" aria-hidden="true"><use href="#ic-som"></use></svg>
                     </button>
                 </div>
-                {{#TEXTO_NAO_LITERAL}}<div class="dict-sense-definition" style="font-style: italic; margin-bottom: 14px;">{{ TEXTO_NAO_LITERAL }}</div>{{/TEXTO_NAO_LITERAL}}
+                {{#TEXTO_NAO_LITERAL}}<div class="dict-text-nao-literal">{{ TEXTO_NAO_LITERAL }}</div>{{/TEXTO_NAO_LITERAL}}
 
                 {{#VARIACOES}}
                 <div>
                     {{#FRASES}}
                     <div class="dict-text-phrase frase-item" onclick="event.stopPropagation(); playAudio_frase(this)">
-                        {{#AUDIO_ARQUIVO}}<audio src="{{ AUDIO_ARQUIVO }}" preload="none" style="display: none;"></audio>{{/AUDIO_ARQUIVO}}
-                        <div style="display: flex; align-items: center; gap: 8px;">
-                            <span class="texto-frase" style="font-weight: 600; color: var(--cor-primaria);">{{ ORIGINAL }}</span>
+                        {{#AUDIO_ARQUIVO}}<audio src="{{ AUDIO_ARQUIVO }}" preload="none" hidden></audio>{{/AUDIO_ARQUIVO}}
+                        <div class="dict-text-frase-linha">
+                            <span class="texto-frase">{{ ORIGINAL }}</span>
                             {{#AUDIO_ARQUIVO}}
                             <button type="button" class="btn-audio btn-audio-sm" title="Ouvir frase" aria-label="Ouvir frase">
                                 <svg class="icone" aria-hidden="true"><use href="#ic-som"></use></svg>
                             </button>
                             {{/AUDIO_ARQUIVO}}
                         </div>
-                        {{#TRADUCAO}}<div class="dict-ex-target" style="font-size: 0.9rem;">{{ TRADUCAO }}</div>{{/TRADUCAO}}
+                        {{#TRADUCAO}}<div class="dict-ex-target">{{ TRADUCAO }}</div>{{/TRADUCAO}}
                     </div>
                     {{/FRASES}}
                 </div>
@@ -169,14 +177,13 @@
         {{/SIGNIFICADOS}}
 
         {{#TEM_RELACOES}}
-        <footer class="dict-veja-tambem dict-relacoes">
+        <footer class="dict-relacoes">
             {{#RELACOES}}
-            <div>
-                <span style="font-weight: 700; margin-right: 6px;">{{ ROTULO }}:</span>{{#ITENS}}{{#ALVO}}<a href="#" class="dict-rel-link" data-entrada="{{ ALVO }}" style="color: var(--cor-primaria); font-weight: 500;">{{ TERMO }}</a>{{/ALVO}}{{#SEM_ALVO}}<span style="color: var(--cor-primaria); font-weight: 500;">{{ TERMO }}</span>{{/SEM_ALVO}}{{ VIRGULA }}{{/ITENS}}
+            <div class="dict-rel-linha">
+                <span class="dict-rel-rotulo">{{ ROTULO }}:</span>{{#ITENS}}{{#ALVO}}<a href="#" class="dict-rel-link vernaculo" data-entrada="{{ ALVO }}">{{ TERMO }}</a>{{/ALVO}}{{#SEM_ALVO}}<span class="dict-rel-termo vernaculo">{{ TERMO }}</span>{{/SEM_ALVO}}{{ VIRGULA }}{{/ITENS}}
             </div>
             {{/RELACOES}}
         </footer>
         {{/TEM_RELACOES}}
     </div>
 </div>
-
