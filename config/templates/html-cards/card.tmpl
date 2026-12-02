@@ -7,7 +7,7 @@
         <span class="card-termo">{{ TRADUCAO_DESTAQUE }}</span>
     </div>
     <div class="card-termo-linha card-subtermo-linha">
-        <span class="card-traducao card-termo-secundario">{{ TERMO }}</span>
+        <span class="card-traducao card-termo-secundario vernaculo">{{ TERMO }}</span>
         {{#TEM_AUDIO_PRIMEIRO}}
         <button type="button" class="btn-audio btn-audio-sm" title="Ouvir pronúncia" aria-label="Ouvir pronúncia de {{ TERMO }}" onclick="event.stopPropagation(); window.tocarAudio('{{ AUDIO_PRIMEIRO }}', this)">
             <svg class="icone" aria-hidden="true"><use href="#ic-som"></use></svg>
@@ -22,7 +22,7 @@
     {{/MODO_PORTUGUES}}
     {{#NAO_MODO_PORTUGUES}}
     <div class="card-termo-linha">
-        <span class="card-termo">{{ TERMO }}</span>
+        <span class="card-termo vernaculo">{{ TERMO }}</span>
         {{#TEM_AUDIO_PRIMEIRO}}
         <button type="button" class="btn-audio btn-audio-sm" title="Ouvir pronúncia" aria-label="Ouvir pronúncia de {{ TERMO }}" onclick="event.stopPropagation(); window.tocarAudio('{{ AUDIO_PRIMEIRO }}', this)">
             <svg class="icone" aria-hidden="true"><use href="#ic-som"></use></svg>
