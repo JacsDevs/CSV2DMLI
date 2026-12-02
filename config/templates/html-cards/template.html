@@ -820,6 +820,8 @@
         .cat-titulo {
             grid-column: 1 / -1;
             width: 100%;
+            /* Item de grid: sem isto, texto sem quebra (título grudado) alarga a coluna além da tela */
+            min-width: 0;
             margin: 0;
             font-size: inherit;
             scroll-margin-top: calc(var(--app-bar-h) + 4.75rem);
@@ -829,6 +831,8 @@
             align-items: center;
             gap: 10px;
             min-height: 44px;
+            /* Sem limite, nomes longos sem quebra (título grudado) alargam o botão além da tela */
+            max-width: 100%;
             padding: 0;
             border: none;
             background: transparent;
@@ -895,6 +899,8 @@
         .cat-sub-fixa {
             display: none;
             min-width: 0;
+            /* Sem espaço, a trilha encolhe antes do nome principal; a contagem nunca encolhe */
+            flex-shrink: 100;
             overflow: hidden;
             white-space: nowrap;
             text-overflow: ellipsis;
@@ -2666,8 +2672,20 @@
             } else {
                 nomeEl.textContent = nome;
             }
+
+            const total = window.contagemCaminhos[idCaminho];
+            let cont = null;
+            if (total) {
+                cont = document.createElement('span');
+                cont.className = 'cat-contagem';
+                cont.textContent = String(total);
+                cont.setAttribute('aria-label', total === 1 ? '1 termo' : total + ' termos');
+            }
+
             if (nivel === 0) {
-                // Subcampo em que a pessoa está, exibido ao lado quando o título gruda no topo
+                // Subcampo em que a pessoa está, exibido ao lado quando o título gruda no topo.
+                // A contagem fica colada ao nome principal ("Animais 13 › Aves › Rapina"), para
+                // não parecer que se refere ao último subcampo da trilha.
                 const principal = document.createElement('span');
                 principal.className = 'cat-nome-principal';
                 principal.textContent = nome;
@@ -2676,17 +2694,12 @@
                 sub.setAttribute('aria-hidden', 'true');
                 nomeEl.textContent = '';
                 nomeEl.appendChild(principal);
+                if (cont) nomeEl.appendChild(cont);
                 nomeEl.appendChild(sub);
-            }
-            btn.appendChild(nomeEl);
-
-            const total = window.contagemCaminhos[idCaminho];
-            if (total) {
-                const cont = document.createElement('span');
-                cont.className = 'cat-contagem';
-                cont.textContent = String(total);
-                cont.setAttribute('aria-label', total === 1 ? '1 termo' : total + ' termos');
-                btn.appendChild(cont);
+                btn.appendChild(nomeEl);
+            } else {
+                btn.appendChild(nomeEl);
+                if (cont) btn.appendChild(cont);
             }
 
             btn.addEventListener('click', () => alternarColapsoCategoria(idCaminho, header));
