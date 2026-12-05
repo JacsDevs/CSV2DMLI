@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
-
 package br.com.csv2dmli.nativo
 
 import androidx.compose.foundation.background
@@ -14,38 +12,22 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -57,7 +39,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.launch
 
 // Painel de Ajustes que sobe de baixo, como o #bottom-sheet-filtros do template HTML no celular:
 // Filtros (campo semântico e classe, com "Aplicar filtros"), Exibição, Mídias e Sobre.
@@ -74,134 +55,109 @@ fun PainelAjustes(
     fechar: () -> Unit,
 ) {
     val p = LocalPaleta.current
-    val folha = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val escopo = rememberCoroutineScope()
-    // Fecha com a animação e depois executa a ação (abrir outra janela, navegar)
-    fun fecharE(acao: () -> Unit = {}) {
-        escopo.launch { folha.hide() }.invokeOnCompletion { fechar(); acao() }
-    }
     // As listas só valem ao tocar em "Aplicar filtros", como no HTML
     var campo by remember { mutableStateOf(estado.filtroCampo) }
     var classe by remember { mutableStateOf(estado.filtroClasse) }
 
-    ModalBottomSheet(
-        onDismissRequest = fechar,
-        sheetState = folha,
-        containerColor = p.fundo,
-        contentColor = p.texto,
-        scrimColor = Color(0x80140F0A),
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        dragHandle = {
-            Box(Modifier.padding(top = 8.dp, bottom = 12.dp).size(44.dp, 4.dp).clip(RoundedCornerShape(50)).background(p.bordaForte))
-        },
-    ) {
-        // Até 86% da altura da tela, como o .bottom-sheet (max-height: 86vh)
-        val alturaMaxima = (LocalConfiguration.current.screenHeightDp * 0.86f).dp
-        Column(Modifier.heightIn(max = alturaMaxima).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
-            Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Ajustes", color = p.texto, fontSize = 17.6.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).semantics { heading() })
-                Box(
-                    Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button) { fecharE() }
-                        .semantics { contentDescription = "Fechar ajustes" },
-                    contentAlignment = Alignment.Center,
-                ) { Icon(Icones.Fechar, null, tint = p.texto, modifier = Modifier.size(22.dp)) }
+    Folha("Ajustes", fechar, descricaoFechar = "Fechar ajustes", fundo = p.fundo, alturaMaxima = 0.86f) { fecharE ->
+        Grupo("Filtros") {
+            Seletor(campo, "Todos os campos semânticos", dic.campos, "Campo semântico") { campo = it }
+            Seletor(classe, "Todas as classes", dic.classes, "Classe gramatical") { classe = it }
+            Botao("Aplicar filtros", EstiloBotao.PRIMARIO, Modifier.fillMaxWidth()) {
+                estado.filtroCampo = campo
+                estado.filtroClasse = classe
+                fecharE {}
             }
-
-            Grupo("Filtros") {
-                Seletor(campo, "Todos os campos semânticos", dic.campos, "Campo semântico") { campo = it }
-                Seletor(classe, "Todas as classes", dic.classes, "Classe gramatical") { classe = it }
-                Text(
-                    "Aplicar filtros", color = p.contraste, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(p.primaria)
-                        .clickable(role = Role.Button) {
-                            estado.filtroCampo = campo
-                            estado.filtroClasse = classe
-                            fecharE()
-                        }
-                        .padding(vertical = 13.dp),
-                )
-            }
-
-            Grupo("Exibição") {
-                LinhaPainel("Acessibilidade e tema", seta = true) { fecharE(abrirTema) }
-                LinhaPainel("Colunas nos cards", valor = estado.colunas.toString()) { estado.mudarColunas(if (estado.colunas == 1) 2 else 1) }
-                LinhaCaixa("Ordenar por tradução", estado.ordenarTraducao) { estado.alternarOrdenarTraducao() }
-                LinhaCaixa("Visualização completa", estado.detalhes) { estado.alternarDetalhes() }
-            }
-
-            // Só no app com mídias baixadas depois da instalação (#grupo-midias-offline)
-            if (midias.ativo) {
-                Grupo("Mídias") {
-                    val prontos = midias.pacotes.count { midias.baixado(it.nome) }
-                    LinhaPainel("Mídias offline", valor = "$prontos de ${midias.pacotes.size}") { fecharE { navegar(Tela.Midias) } }
-                }
-            }
-
-            Grupo("Sobre") {
-                // Referências só aparecem quando o projeto tem alguma (como .btn-referencias no HTML)
-                SecaoInfo.entries.filter { it != SecaoInfo.REFERENCIAS || dic.config.referencias.isNotEmpty() }.forEach { secao ->
-                    LinhaPainel(secao.titulo, seta = true) { fecharE { navegar(Tela.Info(secao)) } }
-                }
-            }
-
-            Text(
-                buildAnnotatedString {
-                    append("Feito com ")
-                    withLink(LinkAnnotation.Url(ENDERECO_CSV2DMLI, TextLinkStyles(SpanStyle(color = p.primaria, fontWeight = FontWeight.SemiBold)))) {
-                        append("CSV2DMLI")
-                    }
-                },
-                color = p.textoSecundario, fontSize = 11.5.sp, textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            )
         }
+
+        Grupo("Exibição") {
+            LinhaSeta("Acessibilidade e tema") { fecharE(abrirTema) }
+            // No modo Lista as colunas não têm efeito (#linha-densidade some)
+            if (estado.aba != Aba.LISTA) {
+                LinhaSheet(onClick = { estado.mudarColunas(if (estado.colunas == 1) 2 else 1) }) {
+                    TextoLinha("Colunas nos cards")
+                    Text(estado.colunas.toString(), color = p.textoSecundario, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            LinhaCaixa("Organizar de A a Z", estado.organizarAZ) { estado.alternarOrganizarAZ() }
+            LinhaCaixa("Ordenar pelo português", estado.ordenarTraducao) { estado.alternarOrdenarTraducao() }
+            LinhaCaixa("Visualização completa", estado.detalhes) { estado.alternarDetalhes() }
+        }
+
+        // Só no app com mídias baixadas depois da instalação (#grupo-midias-offline)
+        if (midias.ativo) {
+            Grupo("Mídias") {
+                val prontos = midias.pacotes.count { midias.baixado(it.nome) }
+                LinhaSheet(onClick = { fecharE { navegar(Tela.Midias) } }) {
+                    TextoLinha("Mídias offline")
+                    Text("$prontos/${midias.pacotes.size}", color = p.textoSecundario, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+
+        Grupo("Sobre") {
+            // Referências e Licença só aparecem quando o projeto tem (.btn-referencias, .btn-licenca)
+            SecaoInfo.entries.filter {
+                when (it) {
+                    SecaoInfo.REFERENCIAS -> dic.config.temReferencias
+                    SecaoInfo.LICENCA -> dic.config.licenca.existe
+                    else -> true
+                }
+            }.forEach { secao -> LinhaSeta(secao.titulo) { fecharE { navegar(Tela.Info(secao)) } } }
+        }
+
+        Text(
+            buildAnnotatedString {
+                append("Feito com ")
+                withLink(LinkAnnotation.Url(ENDERECO_CSV2DMLI, TextLinkStyles(SpanStyle(color = p.primaria, fontWeight = FontWeight.SemiBold)))) {
+                    append("CSV2DMLI")
+                }
+            },
+            color = p.textoSecundario, fontSize = 12.sp, textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
-/** .sheet-grupo com o rótulo em maiúsculas (.sheet-label). */
+/** .sheet-grupo: rótulo (.sheet-label) e as linhas, 10 px entre elas. */
 @Composable
 private fun Grupo(rotulo: String, conteudo: @Composable ColumnScope.() -> Unit) {
-    val p = LocalPaleta.current
-    Column(Modifier.padding(bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(
-            rotulo.uppercase(), color = p.textoSecundario, fontSize = 11.2.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp,
-            modifier = Modifier.semantics { heading() },
-        )
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        RotuloGrupo(rotulo)
         conteudo()
     }
 }
 
-/** Linha do painel (.linha-sheet): texto à esquerda e valor ou seta à direita. */
+/** .linha-sheet com a seta à direita (abre outra janela). */
 @Composable
-private fun LinhaPainel(rotulo: String, valor: String? = null, seta: Boolean = false, onClick: () -> Unit) {
+private fun LinhaSeta(rotulo: String, onClick: () -> Unit) {
     val p = LocalPaleta.current
-    val forma = RoundedCornerShape(Raios.normal)
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(forma).background(p.superficie).border(1.dp, p.borda, forma)
-            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(rotulo, color = p.texto, fontSize = 15.2.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-        if (valor != null) Text(valor, color = p.textoSecundario, fontSize = 15.2.sp, fontWeight = FontWeight.SemiBold)
-        if (seta) Icon(Icones.Avancar, null, tint = p.textoSecundario, modifier = Modifier.size(16.dp))
+    LinhaSheet(onClick = onClick) {
+        TextoLinha(rotulo)
+        Icone(Icones.Avancar, p.textoSecundario, 18.dp)
     }
 }
 
-/** Linha com caixa de marcar (Ordenar por tradução, Visualização completa). */
+/** .linha-sheet com caixa de marcar de 22 px na cor primária (accent-color). */
 @Composable
 private fun LinhaCaixa(rotulo: String, marcado: Boolean, alternar: () -> Unit) {
     val p = LocalPaleta.current
     val forma = RoundedCornerShape(Raios.normal)
     Row(
         Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(forma).background(p.superficie).border(1.dp, p.borda, forma)
-            .toggleable(marcado, role = Role.Checkbox) { alternar() }.padding(start = 16.dp, end = 6.dp),
+            .toggleable(marcado, role = Role.Checkbox) { alternar() }.padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(rotulo, color = p.texto, fontSize = 15.2.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-        Checkbox(
-            checked = marcado, onCheckedChange = null, modifier = Modifier.padding(12.dp),
-            colors = CheckboxDefaults.colors(checkedColor = p.primaria, uncheckedColor = p.bordaForte, checkmarkColor = p.contraste),
-        )
+        TextoLinha(rotulo)
+        val caixa = RoundedCornerShape(4.dp)
+        Box(
+            Modifier.size(22.dp).clip(caixa).background(if (marcado) p.primaria else p.superficie)
+                .border(if (marcado) 0.dp else 2.dp, if (marcado) Color.Transparent else p.bordaForte, caixa),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (marcado) Text("✓", color = p.contraste, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        }
     }
 }
 
@@ -219,8 +175,8 @@ private fun Seletor(valor: String, padrao: String, opcoes: List<String>, descric
                 .padding(start = 16.dp, end = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(valor.ifEmpty { padrao }, color = p.texto, fontSize = 14.7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            Icon(Icones.Chevron, null, tint = p.textoSecundario, modifier = Modifier.size(18.dp))
+            Text(valor.ifEmpty { padrao }, color = p.texto, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Icone(Icones.Chevron, p.textoSecundario, 18.dp)
         }
         DropdownMenu(
             expanded = aberto, onDismissRequest = { aberto = false },

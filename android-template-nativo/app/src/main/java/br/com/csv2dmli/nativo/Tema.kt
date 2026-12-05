@@ -15,6 +15,9 @@ import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.graphics.Color
@@ -43,14 +46,29 @@ data class Paleta(
     val acento: Color,
     val acentoForte: Color,
     val acentoClaro: Color,
+    /** Ícone e texto sobre o acento (--cor-acento-contraste): salvo, áudio tocando, selo. */
+    val acentoContraste: Color,
     val perigo: Color,
 )
 
-/** Raios do HTML: --raio, --raio-sm (a pílula usa RoundedCornerShape(50)). */
+/** Raios do HTML: --raio-lg (janelas), --raio (blocos e cards), --raio-sm (peças); a pílula usa RoundedCornerShape(50). */
 object Raios {
-    val normal = 16.dp
-    val pequeno = 10.dp
+    val grande = 20.dp
+    val normal = 12.dp
+    val pequeno = 8.dp
 }
+
+/**
+ * Texto na língua do dicionário (--fonte-vernaculo do HTML: termo, transcrição, exemplos, frases,
+ * termo do card): Noto Serif com latim, IPA e diacríticos combinantes, o mesmo recorte do HTML
+ * (vendor/fonts/noto-serif). Fonte variável: cada peso é uma instância do eixo wght (API 26+).
+ */
+val FonteVernaculo = FontFamily(
+    Font(R.font.noto_serif_vernaculo, FontWeight.Normal),
+    Font(R.font.noto_serif_vernaculo, FontWeight.Medium),
+    Font(R.font.noto_serif_vernaculo, FontWeight.SemiBold),
+    Font(R.font.noto_serif_vernaculo, FontWeight.Bold),
+)
 
 private val PADRAO_CLARO = mapOf(
     "fundo" to 0xFFF5EAD8, "fundo2" to 0xFFEFE1C9, "superficie" to 0xFFFFFBF2, "superficie2" to 0xFFF7EEDA,
@@ -80,6 +98,7 @@ fun montarPaleta(config: Config, escuro: Boolean, altoContraste: Boolean = false
     return Paleta(
         escuro = escuro || altoContraste,
         fundo = c("fundo"), fundo2 = c("fundo2"), superficie = c("superficie"), superficie2 = c("superficie2"),
+        acentoContraste = Color(if (altoContraste) 0xFF000000 else if (escuro) 0xFF1A1816 else 0xFFFFFFFF),
         texto = c("texto"), textoSecundario = c("textoSecundario"), borda = c("borda"), bordaForte = c("bordaForte"),
         primaria = c("primaria"), primariaHover = c("primariaHover"), primariaClara = c("primariaClara"),
         contraste = c("contraste"), acento = c("acento"), acentoForte = c("acentoForte"),
@@ -140,10 +159,15 @@ fun TemaDicionario(config: Config, a11y: Acessibilidade, conteudo: @Composable (
         LocalDensity provides Density(densidade.density, densidade.fontScale * a11y.escala),
     ) {
         MaterialTheme(colorScheme = esquema) {
-            // Mais espaço entre linhas e letras (line-height 1.85, letter-spacing 0.03em). Sempre o
+            // Altura de linha do body do HTML (1.55, proporcional ao tamanho de cada texto) e, com
+            // "Espaçamento de leitura", mais espaço entre linhas e letras (1.85 e 0.03em). Sempre o
             // mesmo ProvideTextStyle: trocar de ramo recriaria o conteúdo e perderia o estado das telas
             val estilo = LocalTextStyle.current
-            ProvideTextStyle(if (a11y.espacamento) estilo.merge(TextStyle(lineHeight = 1.85.em, letterSpacing = 0.03.em)) else estilo, conteudo)
+            ProvideTextStyle(
+                if (a11y.espacamento) estilo.merge(TextStyle(lineHeight = 1.85.em, letterSpacing = 0.03.em))
+                else estilo.merge(TextStyle(lineHeight = 1.55.em)),
+                conteudo,
+            )
         }
     }
 }

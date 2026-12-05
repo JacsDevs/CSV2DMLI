@@ -1,40 +1,35 @@
-@file:OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
+@file:OptIn(ExperimentalFoundationApi::class)
 
 package br.com.csv2dmli.nativo
 
 import android.graphics.BitmapFactory
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,7 +42,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -57,53 +51,56 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Icon
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -112,9 +109,9 @@ import kotlinx.coroutines.launch
 
 // Tela principal com a mesma estrutura do app HTML no celular (template.html, ≤ 768 px):
 // topo na cor primária (marca, busca, colunas/Detalhes/acessibilidade/informações) que some ao
-// rolar, conteúdo agrupado por campo semântico (Grupos.kt) em cards ou verbetes por extenso, e
-// a barra de abas Cards · Lista · Salvos · Categorias · Ajustes (Categorias e Ajustes abrem
-// janelas por cima, como a .tela-categorias e o #bottom-sheet-filtros do HTML).
+// rolar, conteúdo agrupado por campo semântico ou por letra (Grupos.kt) em cards ou verbetes por
+// extenso, o botão de voltar ao topo e a barra de abas Cards · Lista · Salvos · Categorias ·
+// Ajustes (Categorias e Ajustes abrem por cima, como a .tela-categorias e o #bottom-sheet-filtros).
 
 enum class Aba { CARDS, LISTA, SALVOS }
 
@@ -126,13 +123,16 @@ class EstadoPrincipal(private val prefs: Preferencias) {
         private set
     var detalhes by mutableStateOf(prefs.detalhes)
         private set
-    var colapsados by mutableStateOf(emptySet<String>())
-    val lista = LazyListState()
-    // Filtros: campo/subcampo de qualquer nível (Categorias e Ajustes) e classe gramatical (Ajustes)
-    var filtroCampo by mutableStateOf("")
-    var filtroClasse by mutableStateOf("")
     var ordenarTraducao by mutableStateOf(prefs.ordenarTraducao)
         private set
+    var organizarAZ by mutableStateOf(prefs.organizarAZ)
+        private set
+    var colapsados by mutableStateOf(emptySet<String>())
+    val lista = LazyListState()
+    // Filtros: campo/subcampo de qualquer nível (Categorias e Ajustes), classe (Ajustes) e letra (A–Z)
+    var filtroCampo by mutableStateOf("")
+    var filtroClasse by mutableStateOf("")
+    var filtroLetra by mutableStateOf("")
     // Janelas por cima da tela principal
     var categoriasAberta by mutableStateOf(false)
     var ajustesAberto by mutableStateOf(false)
@@ -143,14 +143,31 @@ class EstadoPrincipal(private val prefs: Preferencias) {
     var oculto by mutableStateOf(false)
     var compacto by mutableStateOf(false)
     var buscaFocada by mutableStateOf(false)
+    /** Botão de voltar ao topo: aparece ao rolar para cima e some ao rolar para baixo. */
+    var mostrarTopo by mutableStateOf(false)
+    /** Categoria (caminho sem "Geral") até onde rolar no próximo layout (irParaCategoria). */
+    var alvoCategoria by mutableStateOf<String?>(null)
+    /** Título e verbete destacados por alguns segundos: (caminho ou chave, marca do toque). */
+    var tituloDestacado by mutableStateOf<Pair<String, Long>?>(null)
+    var entradaDestacada by mutableStateOf<Pair<String, Long>?>(null)
+    /** Posições de onde se saiu por uma relação no modo Lista: o voltar devolve (popstate do HTML). */
+    val retornos = mutableStateListOf<Pair<Int, Int>>()
+
+    val temFiltroCategoria: Boolean get() = filtroCampo.isNotEmpty() || (organizarAZ && filtroLetra.isNotEmpty())
 
     fun mudarColunas(n: Int) { colunas = n; prefs.colunas = n }
     fun alternarDetalhes() { detalhes = !detalhes; prefs.detalhes = detalhes }
     fun alternarOrdenarTraducao() { ordenarTraducao = !ordenarTraducao; prefs.ordenarTraducao = ordenarTraducao }
+    fun alternarOrganizarAZ() { organizarAZ = !organizarAZ; prefs.organizarAZ = organizarAZ; filtroLetra = "" }
     fun alternarColapso(caminho: String) {
         colapsados = if (caminho in colapsados) colapsados - caminho else colapsados + caminho
     }
+    /** limparFiltroCategoria do HTML: tira o filtro de categoria e o de letra. */
+    fun limparFiltroCategoria() { filtroCampo = ""; filtroLetra = "" }
 }
+
+/** Resultado de aplicarFiltrosEBusca: a lista na ordem da tela e as letras disponíveis (A–Z). */
+private class Resultado(val entradas: List<Entrada>, val letras: List<String>)
 
 @Composable
 fun TelaPrincipal(
@@ -165,36 +182,67 @@ fun TelaPrincipal(
 ) {
     val p = LocalPaleta.current
     val context = LocalContext.current
+    val view = LocalView.current
     val escopo = rememberCoroutineScope()
+    val densidade = LocalDensity.current
     val logo = remember {
         runCatching { context.assets.open("icone.png").use { BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull()
     }
+    val semAnimacao = LocalSemAnimacao.current
 
     // Mesma sequência de aplicarFiltrosEBusca() do HTML: salvos, campo, classe e busca sobre as
-    // entradas originais; depois, se "Ordenar por tradução", o dicionário invertido
-    val ordenadas = remember(dic) { ordenarPorCategoria(dic.entradas, dic.config.ordemCategorias) }
-    val filtradas = remember(ordenadas, estado.aba, estado.busca, salvos.toList(), estado.filtroCampo, estado.filtroClasse, estado.ordenarTraducao) {
+    // entradas originais; com "Ordenar pelo português", uma cópia por tradução; depois a ordem
+    // (categorias ou A–Z) e, em A–Z, o filtro de letra
+    val resultado = remember(
+        dic, estado.aba, estado.busca, salvos.toList(), estado.filtroCampo, estado.filtroClasse,
+        estado.ordenarTraducao, estado.organizarAZ, estado.filtroLetra,
+    ) {
         val chave = normalizar(estado.busca.trim())
-        val base = ordenadas.filter { e ->
+        val base = dic.entradas.filter { e ->
             (estado.aba != Aba.SALVOS || e.id in salvos) &&
                 (estado.filtroCampo.isEmpty() || e.pertenceA(estado.filtroCampo)) &&
                 (estado.filtroClasse.isEmpty() || e.classe == estado.filtroClasse) &&
                 (chave.isEmpty() || e.chaveBusca.contains(chave))
         }
-        if (estado.ordenarTraducao) ordenarPorCategoria(inverter(base), dic.config.ordemCategorias) else base
+        val ordenadas = ordenar(if (estado.ordenarTraducao) expandirPorTraducao(base) else base, estado.organizarAZ, dic.config)
+        if (!estado.organizarAZ) {
+            Resultado(ordenadas, emptyList())
+        } else {
+            val letras = ordenadas.map { letraDe(it) }.distinct()
+            val letra = estado.filtroLetra.takeIf { it in letras }.orEmpty()
+            Resultado(if (letra.isEmpty()) ordenadas else ordenadas.filter { letraDe(it) == letra }, letras)
+        }
     }
-    SideEffect { estado.sequencia = filtradas }
+    val filtradas = resultado.entradas
+    // A letra escolhida que deixou de existir (outra busca ou filtro) é esquecida, como no HTML
+    SideEffect {
+        estado.sequencia = filtradas
+        if (estado.filtroLetra.isNotEmpty() && estado.filtroLetra !in resultado.letras) estado.filtroLetra = ""
+    }
+    // Leitor de tela: quantos itens a busca ou o filtro encontrou (anunciar do HTML)
+    LaunchedEffect(estado) {
+        snapshotFlow { listOf(estado.busca, estado.filtroCampo, estado.filtroClasse, estado.filtroLetra, estado.aba) }
+            .drop(1).collect {
+                val n = estado.sequencia.size
+                anunciar(view, if (n == 0) "Nenhum resultado encontrado." else "$n ${if (n == 1) "item encontrado" else "itens encontrados"}.")
+            }
+    }
     val colunas = if (estado.aba == Aba.LISTA) 1 else estado.colunas
-    val grupos = remember(filtradas, colunas, estado.colapsados) { montarGrupos(filtradas, colunas, estado.colapsados) }
+    val subcampos = remember(dic) { subcamposPorCampo(dic.entradas) }
+    val grupos = remember(filtradas, colunas, estado.colapsados, estado.organizarAZ) {
+        montarGrupos(filtradas, colunas, estado.colapsados, estado.organizarAZ, subcampos)
+    }
 
-    // Topo que some ao rolar, como configurarTopoAutoOcultavel() do HTML
-    val limiar = with(LocalDensity.current) { 8.dp.toPx() }
-    val alturaTopo = with(LocalDensity.current) { 180.dp.toPx() }
-    val conexao = remember(estado) {
+    // Topo que some ao rolar, como configurarTopoAutoOcultavel() do HTML, e o botão de voltar ao topo
+    val limiar = with(densidade) { 8.dp.toPx() }
+    val alturaTopo = with(densidade) { 180.dp.toPx() }
+    val conexao = remember(estado, a11y) {
         object : NestedScrollConnection {
             var acumulado = 0f
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 val delta = -available.y
+                if (delta > 0) estado.mostrarTopo = false
+                else if (delta < 0 && estado.lista.canScrollBackward) estado.mostrarTopo = true
                 if ((acumulado > 0 && delta < 0) || (acumulado < 0 && delta > 0)) acumulado = 0f
                 acumulado += delta
                 val longeDoTopo = estado.lista.firstVisibleItemIndex > 0 || estado.lista.firstVisibleItemScrollOffset > alturaTopo
@@ -212,52 +260,140 @@ fun TelaPrincipal(
     }
     LaunchedEffect(estado) {
         snapshotFlow { estado.lista.firstVisibleItemIndex == 0 && estado.lista.firstVisibleItemScrollOffset <= 4 }
-            .collect { noTopo -> if (noTopo) { estado.oculto = false; estado.compacto = false } }
+            .collect { noTopo -> if (noTopo) { estado.oculto = false; estado.compacto = false; estado.mostrarTopo = false } }
     }
-    // Nova busca ou filtro: volta ao início (a primeira emissão é só o valor atual, ao voltar de outra tela)
+    // Nova busca, filtro ou ordem: volta ao início (a primeira emissão é só o valor atual, ao voltar de outra tela)
     LaunchedEffect(estado) {
-        snapshotFlow { listOf(estado.busca, estado.filtroCampo, estado.filtroClasse, estado.ordenarTraducao) }
+        snapshotFlow { listOf(estado.busca, estado.filtroCampo, estado.filtroClasse, estado.filtroLetra, estado.ordenarTraducao, estado.organizarAZ) }
             // requestScrollToItem: vale no próximo layout e ignora a posição guardada pela chave
-            // do primeiro item (senão a pílula do filtro, nova no topo, ficaria acima da tela)
-            .drop(1).collect { estado.lista.requestScrollToItem(0) }
+            // do primeiro item (senão o aviso do filtro, novo no topo, ficaria acima da tela)
+            .drop(1).collect { estado.retornos.clear(); estado.lista.requestScrollToItem(0) }
+    }
+    LaunchedEffect(a11y.barraFixa) { if (a11y.barraFixa) estado.oculto = false }
+
+    // Índice de cada linha dentro da LazyColumn (há itens iniciais e espaçadores antes dos campos)
+    val mostrarApagar = estado.aba == Aba.SALVOS && salvos.isNotEmpty()
+    val temAviso = estado.temFiltroCategoria
+    val indices = remember(grupos, mostrarApagar, temAviso) {
+        var i = (if (temAviso) 1 else 0) + (if (mostrarApagar) 1 else 0)
+        grupos.linhas.mapIndexed { n, l -> if (l is Linha.TituloCampo && n > 0) i++; i++ }
+    }
+    // Altura do título do campo grudado no topo: os demais destinos param logo abaixo dele (scroll-margin-top)
+    var alturaCampo by remember { mutableIntStateOf(0) }
+
+    fun rolar(indice: Int, deslocamento: Int) {
+        escopo.launch {
+            if (semAnimacao) estado.lista.scrollToItem(indice, deslocamento) else estado.lista.animateScrollToItem(indice, deslocamento)
+        }
+    }
+
+    // irParaCategoria do HTML: as pílulas e os nomes em Categorias rolam até o título em vez de
+    // filtrar, abrem os níveis recolhidos e destacam o título
+    fun irParaCategoria(caminho: String) {
+        if (caminho.isEmpty()) {
+            rolar(0, 0)
+            return
+        }
+        val alvo = normalizarCaminho(caminho)
+        fun pertence(c: String) = c == alvo || c.startsWith("$alvo|")
+        val existe = filtradas.any { pertence(normalizarCaminho(valoresDe(it, estado.organizarAZ).joinToString("|"))) }
+        if (!existe) {
+            Avisos.mostrar("“${caminho.substringAfterLast('|')}” não aparece nos resultados atuais.")
+            return
+        }
+        estado.colapsados = estado.colapsados.filterNot { c ->
+            val n = normalizarCaminho(c)
+            alvo == n || alvo.startsWith("$n|")
+        }.toSet()
+        estado.alvoCategoria = alvo
+    }
+    LaunchedEffect(estado.alvoCategoria, grupos) {
+        val alvo = estado.alvoCategoria ?: return@LaunchedEffect
+        estado.alvoCategoria = null
+        val n = grupos.titulos.firstOrNull { (c, _) -> c == alvo || c.startsWith("$alvo|") }?.second ?: return@LaunchedEffect
+        val linha = grupos.linhas[n]
+        val caminho = when (linha) {
+            is Linha.TituloCampo -> linha.caminho
+            is Linha.Titulo -> linha.caminho
+            else -> return@LaunchedEffect
+        }
+        estado.oculto = false
+        rolar(indices[n], if (linha is Linha.TituloCampo) 0 else -alturaCampo)
+        estado.tituloDestacado = caminho to System.nanoTime()
+    }
+
+    // irParaRelacaoNaLista: no modo Lista, o termo relacionado é levado à tela (e o voltar
+    // devolve ao verbete de origem); fora dos resultados atuais, abre a entrada
+    fun irParaRelacao(id: String) {
+        val n = grupos.linhas.indexOfFirst { it is Linha.Itens && it.entradas.any { e -> e.id == id } }
+        if (estado.aba != Aba.LISTA || n < 0) {
+            navegar(Tela.Detalhe(id))
+            return
+        }
+        val e = (grupos.linhas[n] as Linha.Itens).entradas.first { it.id == id }
+        estado.retornos.add(estado.lista.firstVisibleItemIndex to estado.lista.firstVisibleItemScrollOffset)
+        rolar(indices[n], -alturaCampo)
+        estado.entradaDestacada = e.chave to System.nanoTime()
+    }
+    val algumaJanela = estado.categoriasAberta || estado.ajustesAberto || estado.temaAberto
+    BackHandler(enabled = !algumaJanela && estado.aba == Aba.LISTA && estado.retornos.isNotEmpty()) {
+        val (indice, deslocamento) = estado.retornos.removeAt(estado.retornos.lastIndex)
+        escopo.launch { estado.lista.scrollToItem(indice, deslocamento) }
     }
     BackHandler(enabled = estado.categoriasAberta) { estado.categoriasAberta = false }
-    LaunchedEffect(a11y.barraFixa) { if (a11y.barraFixa) estado.oculto = false }
-    val semAnimacao = LocalSemAnimacao.current
 
     fun irParaAba(aba: Aba) {
-        estado.aba = aba
+        if (aba != estado.aba) {
+            estado.aba = aba
+            estado.retornos.clear()
+            escopo.launch { estado.lista.scrollToItem(0) }
+        }
         estado.oculto = false
-        escopo.launch { estado.lista.scrollToItem(0) }
     }
 
-    Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().background(p.fundo)) {
+    Box(Modifier.fillMaxSize().background(p.fundo)) {
+        Column(Modifier.fillMaxSize()) {
             Cabecalho(
                 dic.config, logo, estado,
                 abrirAcessibilidade = { estado.temaAberto = true },
                 abrirInfo = { navegar(Tela.Info(SecaoInfo.INTRODUCAO)) },
             )
             Box(Modifier.weight(1f).nestedScroll(conexao)) {
-                Conteudo(grupos, estado, acoes, salvos, alternarSalvo, apagarSalvos, navegar)
+                Conteudo(
+                    grupos, indices, estado, acoes, salvos, alternarSalvo, apagarSalvos, navegar,
+                    medirCampo = { alturaCampo = it }, irParaCategoria = ::irParaCategoria, irParaRelacao = ::irParaRelacao,
+                )
                 PlayerFlutuante(acoes, Modifier.matchParentSize())
+                BotaoFlutuante(
+                    estado.mostrarTopo, Icones.SetaCima, "Voltar ao topo",
+                    Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 22.dp),
+                ) { rolar(0, 0) }
             }
             BarraAbas(
-                estado.aba, estado.categoriasAberta, salvos.size, ::irParaAba,
+                estado.aba, estado.categoriasAberta, salvos.size, estado.organizarAZ, ::irParaAba,
                 abrirCategorias = { acoes.fecharVideo(); estado.categoriasAberta = true },
                 abrirAjustes = { estado.ajustesAberto = true },
             )
         }
+        val dur = duracao(400)
         AnimatedVisibility(
             visible = estado.categoriasAberta,
-            enter = if (semAnimacao) EnterTransition.None else slideInVertically { it },
-            exit = if (semAnimacao) ExitTransition.None else slideOutVertically { it },
+            enter = if (semAnimacao) EnterTransition.None else slideInVertically(tween(dur, easing = EaseDrawer)) { it },
+            exit = if (semAnimacao) ExitTransition.None else slideOutVertically(tween(dur, easing = EaseDrawer)) { it },
         ) {
-            TelaCategorias(dic, estado.filtroCampo, fechar = { estado.categoriasAberta = false }) { nome ->
-                // selecionarCategoria() do HTML: filtra e fecha
-                estado.filtroCampo = nome
-                estado.categoriasAberta = false
-            }
+            TelaCategorias(
+                dic, estado.organizarAZ, resultado.letras,
+                atual = if (estado.organizarAZ) estado.filtroLetra else estado.filtroCampo,
+                temFiltro = estado.temFiltroCategoria,
+                fechar = { estado.categoriasAberta = false },
+                irPara = { caminho -> estado.categoriasAberta = false; irParaCategoria(caminho) },
+                filtrar = { nome ->
+                    // selecionarCategoria do HTML: filtra (ou desfaz, se já era o filtro) e fecha
+                    if (estado.organizarAZ) estado.filtroLetra = nome else estado.filtroCampo = nome
+                    estado.categoriasAberta = false
+                },
+                limpar = { estado.categoriasAberta = false; estado.limparFiltroCategoria() },
+            )
         }
     }
     if (estado.ajustesAberto) {
@@ -272,11 +408,16 @@ fun TelaPrincipal(
 private fun Cabecalho(config: Config, logo: ImageBitmap?, estado: EstadoPrincipal, abrirAcessibilidade: () -> Unit, abrirInfo: () -> Unit) {
     val p = LocalPaleta.current
     val semAnimacao = LocalSemAnimacao.current
-    val entrar = if (semAnimacao) EnterTransition.None else expandVertically(expandFrom = Alignment.Top) + fadeIn()
-    val sair = if (semAnimacao) ExitTransition.None else shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut()
-    Column(Modifier.fillMaxWidth().background(p.primaria).statusBarsPadding()) {
+    val dur = duracao(250)
+    val entrar = if (semAnimacao) EnterTransition.None else expandVertically(tween(dur, easing = EaseBarra), expandFrom = Alignment.Top) + fadeIn(tween(dur))
+    val sair = if (semAnimacao) ExitTransition.None else shrinkVertically(tween(dur, easing = EaseBarra), shrinkTowards = Alignment.Top) + fadeOut(tween(dur))
+    // Com a barra fora da tela, a faixa da barra de status fica na cor do fundo (como no HTML)
+    val faixa by animateColorAsState(if (estado.oculto) p.fundo else p.primaria, tween(dur), label = "faixa")
+    Column(
+        Modifier.fillMaxWidth().zIndexSombra(!estado.oculto).background(faixa).statusBarsPadding(),
+    ) {
         AnimatedVisibility(visible = !estado.oculto, enter = entrar, exit = sair) {
-            Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)) {
+            Column(Modifier.background(p.primaria).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)) {
                 AnimatedVisibility(visible = !estado.compacto, enter = entrar, exit = sair) {
                     LinhaMarca(config, logo, Modifier.padding(bottom = 12.dp))
                 }
@@ -287,6 +428,10 @@ private fun Cabecalho(config: Config, logo: ImageBitmap?, estado: EstadoPrincipa
         }
     }
 }
+
+/** Sombra do .topo-mobile (0 2px 10px) enquanto a barra está na tela. */
+private fun Modifier.zIndexSombra(visivel: Boolean): Modifier =
+    if (visivel) this.shadow(6.dp, RectangleShape, clip = false) else this
 
 @Composable
 private fun LinhaMarca(config: Config, logo: ImageBitmap?, modifier: Modifier) {
@@ -300,8 +445,8 @@ private fun LinhaMarca(config: Config, logo: ImageBitmap?, modifier: Modifier) {
         }
         Column(Modifier.weight(1f)) {
             Text(
-                config.nome, color = p.contraste, fontSize = 17.sp, fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.2).sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                config.nome, color = p.contraste, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.2).sp, lineHeight = 1.25.em, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.semantics { heading() },
             )
             val subtitulo = when {
@@ -309,7 +454,7 @@ private fun LinhaMarca(config: Config, logo: ImageBitmap?, modifier: Modifier) {
                 config.versaoApp.isNotBlank() -> "Versão ${config.versaoApp}"
                 else -> config.ano
             }
-            if (subtitulo.isNotBlank()) Text(subtitulo, color = p.contraste.copy(alpha = 0.9f), fontSize = 12.sp)
+            if (subtitulo.isNotBlank()) Text(subtitulo, color = p.contraste.copy(alpha = 0.8f), fontSize = 12.sp)
         }
     }
 }
@@ -324,7 +469,7 @@ private fun CampoBusca(estado: EstadoPrincipal) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Icon(Icones.Busca, null, tint = p.textoSecundario, modifier = Modifier.size(20.dp))
+        Icone(Icones.Busca, p.textoSecundario, 18.dp)
         Box(Modifier.weight(1f).padding(vertical = 10.dp)) {
             if (estado.busca.isEmpty()) {
                 Text("Buscar termo ou tradução…", color = p.textoSecundario.copy(alpha = 0.8f), fontSize = 16.sp, maxLines = 1)
@@ -343,10 +488,9 @@ private fun CampoBusca(estado: EstadoPrincipal) {
         }
         if (estado.busca.isNotEmpty()) {
             Box(
-                Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button) { estado.busca = "" }
-                    .semantics { contentDescription = "Limpar busca" },
+                Modifier.size(36.dp).clip(CircleShape).tocavel(0.94f, descricao = "Limpar busca") { estado.busca = "" },
                 contentAlignment = Alignment.Center,
-            ) { Icon(Icones.Fechar, null, tint = p.textoSecundario, modifier = Modifier.size(20.dp)) }
+            ) { Icone(Icones.Fechar, p.textoSecundario, 18.dp) }
         }
     }
 }
@@ -355,19 +499,22 @@ private fun CampoBusca(estado: EstadoPrincipal) {
 private fun Ferramentas(estado: EstadoPrincipal, abrirAcessibilidade: () -> Unit, abrirInfo: () -> Unit) {
     val p = LocalPaleta.current
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        // Colunas dos cards (seg-colunas)
-        Row(
-            Modifier.clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.18f)).padding(3.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            listOf(1 to Icones.Coluna1, 2 to Icones.Coluna2).forEach { (n, icone) ->
-                val ativo = estado.colunas == n
-                Box(
-                    Modifier.size(42.dp, 38.dp).clip(RoundedCornerShape(50)).background(if (ativo) p.contraste else Color.Transparent)
-                        .clickable(role = Role.Button) { estado.mudarColunas(n) }
-                        .semantics { contentDescription = if (n == 1) "1 coluna" else "2 colunas"; selected = ativo },
-                    contentAlignment = Alignment.Center,
-                ) { Icon(icone, null, tint = if (ativo) p.primaria else p.contraste, modifier = Modifier.size(20.dp)) }
+        // Colunas dos cards (seg-colunas); no modo Lista não têm efeito e somem (body.visao-lista)
+        if (estado.aba != Aba.LISTA) {
+            Row(
+                Modifier.clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.18f)).padding(3.dp)
+                    .semantics { contentDescription = "Colunas dos cards" },
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                listOf(1 to Icones.Coluna1, 2 to Icones.Coluna2).forEach { (n, icone) ->
+                    val ativo = estado.colunas == n
+                    Box(
+                        Modifier.size(42.dp, 38.dp).clip(RoundedCornerShape(50)).background(if (ativo) p.contraste else Color.Transparent)
+                            .tocavel(0.97f, descricao = if (n == 1) "1 coluna" else "2 colunas") { estado.mudarColunas(n) }
+                            .semantics { selected = ativo },
+                        contentAlignment = Alignment.Center,
+                    ) { Icone(icone, if (ativo) p.primaria else p.contraste, 20.dp, traco = 1.1f) }
+                }
             }
         }
         // "Detalhes": classe gramatical e transcrição (chip-topo)
@@ -375,14 +522,14 @@ private fun Ferramentas(estado: EstadoPrincipal, abrirAcessibilidade: () -> Unit
         Row(
             Modifier.height(44.dp).clip(RoundedCornerShape(50))
                 .then(if (detalhes) Modifier.background(p.contraste) else Modifier.border(1.dp, p.contraste.copy(alpha = 0.45f), RoundedCornerShape(50)))
-                .clickable(role = Role.Button) { estado.alternarDetalhes() }
-                .semantics { selected = detalhes; contentDescription = "Mostrar classe gramatical e transcrição" }
+                .tocavel(0.97f, descricao = "Mostrar classe gramatical e transcrição") { estado.alternarDetalhes() }
+                .semantics { selected = detalhes }
                 .padding(start = 12.dp, end = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             val cor = if (detalhes) p.primaria else p.contraste
-            Icon(Icones.Olho, null, tint = cor, modifier = Modifier.size(20.dp))
+            Icone(Icones.Olho, cor, 20.dp)
             Text("Detalhes", color = cor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         }
         Spacer(Modifier.weight(1f))
@@ -392,20 +539,20 @@ private fun Ferramentas(estado: EstadoPrincipal, abrirAcessibilidade: () -> Unit
 }
 
 @Composable
-private fun BotaoTopo(icone: ImageVector, descricao: String, onClick: () -> Unit) {
+private fun BotaoTopo(icone: DesenhoIcone, descricao: String, onClick: () -> Unit) {
     val p = LocalPaleta.current
     Box(
         Modifier.size(44.dp).clip(CircleShape).background(p.contraste.copy(alpha = 0.16f))
-            .clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = descricao },
+            .tocavel(0.94f, descricao = descricao, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Icon(icone, null, tint = p.contraste, modifier = Modifier.size(22.dp)) }
+    ) { Icone(icone, p.contraste, 22.dp) }
 }
 
 // ─── Barra de abas ─────────────────────────────────────────────────────────────
 
 @Composable
 private fun BarraAbas(
-    aba: Aba, categoriasAberta: Boolean, totalSalvos: Int, escolher: (Aba) -> Unit,
+    aba: Aba, categoriasAberta: Boolean, totalSalvos: Int, organizarAZ: Boolean, escolher: (Aba) -> Unit,
     abrirCategorias: () -> Unit, abrirAjustes: () -> Unit,
 ) {
     val p = LocalPaleta.current
@@ -417,34 +564,37 @@ private fun BarraAbas(
         BotaoAba(Icones.Cards, "Cards", !categoriasAberta && aba == Aba.CARDS) { escolher(Aba.CARDS) }
         BotaoAba(Icones.Lista, "Lista", !categoriasAberta && aba == Aba.LISTA) { escolher(Aba.LISTA) }
         BotaoAba(Icones.Salvo, "Salvos", !categoriasAberta && aba == Aba.SALVOS, selo = totalSalvos) { escolher(Aba.SALVOS) }
-        BotaoAba(Icones.Categorias, "Categorias", categoriasAberta, onClick = abrirCategorias)
+        BotaoAba(Icones.Categorias, if (organizarAZ) "Letras" else "Categorias", categoriasAberta, onClick = abrirCategorias)
         BotaoAba(Icones.Ajustes, "Ajustes", false, onClick = abrirAjustes)
     }
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.RowScope.BotaoAba(
-    icone: ImageVector, rotulo: String, ativo: Boolean, selo: Int = 0, onClick: () -> Unit,
-) {
+private fun RowScope.BotaoAba(icone: DesenhoIcone, rotulo: String, ativo: Boolean, selo: Int = 0, onClick: () -> Unit) {
     val p = LocalPaleta.current
     val cor = if (ativo) p.primaria else p.textoSecundario
+    val interacao = remember { MutableInteractionSource() }
     Column(
-        Modifier.weight(1f).defaultMinSize(minHeight = 50.dp).clip(RoundedCornerShape(Raios.pequeno))
-            .clickable(role = Role.Tab, onClick = onClick).semantics { selected = ativo }.padding(vertical = 6.dp, horizontal = 2.dp),
+        Modifier.weight(1f).defaultMinSize(minHeight = 52.dp).clip(RoundedCornerShape(Raios.pequeno))
+            .aoPressionar(interacao, 0.94f)
+            .clickable(interacao, indication = null, role = Role.Tab, onClick = onClick)
+            .semantics { selected = ativo; contentDescription = if (selo > 0) "$rotulo, $selo" else rotulo }
+            .padding(vertical = 6.dp, horizontal = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
     ) {
-        Box {
-            Icon(icone, null, tint = cor, modifier = Modifier.size(24.dp))
+        Box(contentAlignment = Alignment.TopCenter) {
+            Icone(icone, cor, 24.dp)
             if (selo > 0) {
-                Box(
-                    Modifier.offset(x = 20.dp, y = (-4).dp).defaultMinSize(16.dp, 16.dp).clip(RoundedCornerShape(50))
-                        .background(p.acento).padding(horizontal = 4.dp),
-                    contentAlignment = Alignment.Center,
-                ) { Text(selo.toString(), color = Color.White, fontSize = 9.6.sp, fontWeight = FontWeight.Bold) }
+                // .tabbar-selo: top 2px, left 50% + 8px
+                Text(
+                    selo.toString(), color = p.acentoContraste, fontSize = 12.sp, fontWeight = FontWeight.Bold, lineHeight = 14.sp,
+                    modifier = Modifier.offset(x = 20.dp, y = (-6).dp).clip(RoundedCornerShape(50)).background(p.acento)
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                )
             }
         }
-        Text(rotulo, color = cor, fontSize = 10.5.sp, letterSpacing = 0.2.sp, fontWeight = if (ativo) FontWeight.Bold else FontWeight.SemiBold)
+        Text(rotulo, color = cor, fontSize = 12.sp, fontWeight = if (ativo) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1)
     }
 }
 
@@ -453,29 +603,20 @@ private fun androidx.compose.foundation.layout.RowScope.BotaoAba(
 @Composable
 private fun Conteudo(
     grupos: Grupos,
+    indices: List<Int>,
     estado: EstadoPrincipal,
     acoes: AcoesMidia,
     salvos: List<String>,
     alternarSalvo: (String) -> Unit,
     apagarSalvos: () -> Unit,
     navegar: (Tela) -> Unit,
+    medirCampo: (Int) -> Unit,
+    irParaCategoria: (String) -> Unit,
+    irParaRelacao: (String) -> Unit,
 ) {
-    val p = LocalPaleta.current
     val escopo = rememberCoroutineScope()
     val mostrarApagar = estado.aba == Aba.SALVOS && salvos.isNotEmpty()
-    val temFiltro = estado.filtroCampo.isNotEmpty() || estado.filtroClasse.isNotEmpty()
-    // Índice de cada linha dentro da LazyColumn (há itens iniciais e espaçadores antes dos campos)
-    val indices = remember(grupos, mostrarApagar, temFiltro) {
-        var i = (if (mostrarApagar) 1 else 0) + (if (temFiltro) 1 else 0)
-        grupos.linhas.mapIndexed { n, l -> if (l is Linha.TituloCampo && n > 0) i++; i++ }
-    }
-    val semAnimacao = LocalSemAnimacao.current
-    fun rolarPara(nome: String) {
-        val linha = grupos.ancoras[nome] ?: return
-        escopo.launch {
-            if (semAnimacao) estado.lista.scrollToItem(indices[linha]) else estado.lista.animateScrollToItem(indices[linha])
-        }
-    }
+    var confirmarApagar by remember { mutableStateOf(false) }
     // Campo grudado no topo e o subcampo que já passou por baixo dele ("Animais › Aves"),
     // como atualizarTitulosFixados() do HTML
     var alturaCampo by remember { mutableIntStateOf(0) }
@@ -503,137 +644,219 @@ private fun Conteudo(
         }
     }
 
-    LazyColumn(state = estado.lista, contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp), modifier = Modifier.fillMaxSize()) {
-        // Filtros em uso, com o "x" para tirar (no HTML aparecem no cabeçalho "Categorias · …")
-        if (temFiltro) {
-            item(key = "filtros") {
-                FlowRow(
-                    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    if (estado.filtroCampo.isNotEmpty()) FiltroAtivo(estado.filtroCampo) { estado.filtroCampo = "" }
-                    if (estado.filtroClasse.isNotEmpty()) FiltroAtivo(estado.filtroClasse) { estado.filtroClasse = "" }
-                }
+    LazyColumn(
+        state = estado.lista,
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 28.dp),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        // Aviso de filtro ativo com "Limpar filtro" (.aviso-filtro)
+        if (estado.temFiltroCategoria) {
+            item(key = "aviso-filtro") {
+                val partes = listOfNotNull(
+                    estado.filtroCampo.ifEmpty { null },
+                    if (estado.organizarAZ && estado.filtroLetra.isNotEmpty()) "letra ${estado.filtroLetra}" else null,
+                )
+                AvisoFiltro(partes.joinToString(" · ")) { estado.limparFiltroCategoria() }
             }
         }
         if (mostrarApagar) {
             item(key = "apagar") {
-                Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), contentAlignment = Alignment.CenterEnd) {
-                    Text(
-                        "Apagar todos os salvos", color = p.perigo, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.clip(RoundedCornerShape(50)).border(1.dp, p.perigo, RoundedCornerShape(50))
-                            .clickable(role = Role.Button, onClick = apagarSalvos).padding(horizontal = 18.dp, vertical = 10.dp),
-                    )
+                Box(Modifier.fillMaxWidth().padding(bottom = 16.dp), contentAlignment = Alignment.CenterEnd) {
+                    Botao("Apagar todos os salvos", EstiloBotao.PERIGO) { confirmarApagar = true }
                 }
             }
         }
         if (grupos.linhas.isEmpty()) {
             item(key = "vazio") {
-                Text(
-                    when {
-                        estado.aba == Aba.SALVOS && estado.busca.isBlank() && !temFiltro -> "Nenhum item salvo. Toque no marcador de um termo para salvá-lo."
-                        else -> "Nenhum resultado encontrado.\nTente ajustar os filtros ou o termo de busca."
-                    },
-                    color = p.textoSecundario, fontSize = 16.sp, modifier = Modifier.padding(24.dp),
+                val salvosVazio = estado.aba == Aba.SALVOS
+                EstadoVazio(
+                    if (salvosVazio) Icones.Salvo else Icones.Busca,
+                    if (salvosVazio) "Nenhum item salvo ainda" else "Nenhum item encontrado",
+                    if (salvosVazio) "Toque no marcador de um verbete para guardá-lo aqui." else "Tente ajustar os filtros ou o termo de busca.",
                 )
             }
         }
         grupos.linhas.forEachIndexed { n, linha ->
             when (linha) {
                 is Linha.TituloCampo -> {
+                    // margin-top 20 (o primeiro, 4) fora do título, para não sobrar faixa quando ele gruda
                     if (n > 0) item(key = "esp:" + linha.caminho) { Spacer(Modifier.height(20.dp)) }
                     stickyHeader(key = linha.chave) {
                         val atual = fixo?.takeIf { it.linha == n }
-                        TituloCampo(linha, fixado = atual != null, sub = atual?.sub.orEmpty(), medir = { alturaCampo = it }) {
+                        val destaque = estado.tituloDestacado?.takeIf { it.first == linha.caminho }
+                        TituloCampo(
+                            linha, fixado = atual != null, sub = atual?.sub.orEmpty(), destaque = destaque,
+                            medir = { alturaCampo = it; medirCampo(it) },
+                        ) {
                             estado.alternarColapso(linha.caminho)
-                            // Recolher o campo grudado leva à posição real dele (reposicionarTituloFixado)
+                            // Recolher leva o título à posição real dele (reposicionarTituloFixado)
                             if (atual != null) escopo.launch { estado.lista.scrollToItem(indices[n]) }
                         }
                     }
                 }
-                is Linha.Subcampos -> item(key = linha.chave) { AtalhosSubcampos(linha.nomes, ::rolarPara) }
-                is Linha.Titulo -> item(key = linha.chave) { TituloNivel(linha) { estado.alternarColapso(linha.caminho) } }
+                is Linha.Subcampos -> item(key = linha.chave) { AtalhosSubcampos(linha.itens, irParaCategoria) }
+                is Linha.Titulo -> item(key = linha.chave) {
+                    val destaque = estado.tituloDestacado?.takeIf { it.first == linha.caminho }
+                    TituloNivel(linha, destaque) { estado.alternarColapso(linha.caminho) }
+                }
                 is Linha.Itens -> item(key = linha.chave) {
                     if (estado.aba == Aba.LISTA) {
                         val e = linha.entradas.first()
-                        VerbeteLista(e, estado.detalhes, e.id in salvos, { alternarSalvo(e.id) }, acoes, navegar)
+                        val destaque = estado.entradaDestacada?.takeIf { it.first == e.chave }
+                        VerbeteLista(
+                            e, estado.detalhes, estado.organizarAZ, e.id in salvos, destaque, { alternarSalvo(e.id) },
+                            acoes, navegar, irParaRelacao,
+                        )
                     } else {
-                        LinhaCards(linha.entradas, estado.colunas, acoes) { navegar(Tela.Detalhe(it.id)) }
+                        LinhaCards(linha.entradas, estado.colunas, estado.detalhes, estado.aba == Aba.SALVOS, acoes) { navegar(Tela.Detalhe(it.chave)) }
                     }
                 }
             }
         }
     }
+
+    if (confirmarApagar) {
+        Confirmacao(
+            "Tem certeza que deseja apagar todos os itens salvos?", "Apagar", fechar = { confirmarApagar = false },
+        ) {
+            apagarSalvos()
+            Avisos.mostrar("Todos os itens salvos foram apagados.")
+        }
+    }
 }
 
+/** Diálogo de confirmação (confirm() do HTML) nas cores do app. */
 @Composable
-private fun FiltroAtivo(nome: String, tirar: () -> Unit) {
+fun Confirmacao(texto: String, confirmar: String, fechar: () -> Unit, acao: () -> Unit) {
     val p = LocalPaleta.current
+    AlertDialog(
+        onDismissRequest = fechar,
+        containerColor = p.superficie,
+        shape = RoundedCornerShape(Raios.grande),
+        text = { Text(texto, color = p.texto, fontSize = 16.sp) },
+        confirmButton = { Botao(confirmar, EstiloBotao.PRIMARIO) { fechar(); acao() } },
+        dismissButton = { Botao("Cancelar", EstiloBotao.CONTORNO, onClick = fechar) },
+    )
+}
+
+/** .aviso-filtro: "Filtrando por X" com o botão "Limpar filtro". */
+@Composable
+private fun AvisoFiltro(nome: String, limpar: () -> Unit) {
+    val p = LocalPaleta.current
+    val forma = RoundedCornerShape(Raios.normal)
     Row(
-        Modifier.clip(RoundedCornerShape(50)).background(p.primariaClara)
-            .clickable(role = Role.Button, onClick = tirar)
-            .semantics { contentDescription = "Filtro: $nome. Tocar para remover" }
-            .padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+        Modifier.fillMaxWidth().padding(bottom = 20.dp).clip(forma).background(p.primariaClara).border(1.dp, p.borda, forma)
+            .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(nome, color = p.primaria, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-        Icon(Icones.Fechar, null, tint = p.primaria, modifier = Modifier.size(16.dp))
+        Text(
+            buildAnnotatedString {
+                append("Filtrando por ")
+                withStyle(SpanStyle(color = p.primaria, fontWeight = FontWeight.Bold)) { append(nome) }
+            },
+            color = p.texto, fontSize = 15.sp, modifier = Modifier.weight(1f),
+        )
+        // .btn-limpar-filtro: pílula com borda na primária
+        Row(
+            Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(50)).border(1.dp, p.primaria, RoundedCornerShape(50))
+                .tocavel(0.97f, descricao = "Limpar filtro", onClick = limpar).padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icone(Icones.Fechar, p.primaria, 16.dp)
+            Text("Limpar filtro", color = p.primaria, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+/** .sem-resultados: quadro com o símbolo, o título e a dica. */
+@Composable
+private fun EstadoVazio(icone: DesenhoIcone, titulo: String, texto: String) {
+    val p = LocalPaleta.current
+    val forma = RoundedCornerShape(Raios.grande)
+    Column(
+        Modifier.fillMaxWidth().clip(forma).background(p.superficie).border(1.dp, p.borda, forma)
+            .padding(horizontal = 24.dp, vertical = 56.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.size(64.dp).clip(CircleShape).background(p.primariaClara), contentAlignment = Alignment.Center) {
+            Icone(icone, p.primaria, 30.dp, traco = 1.1f)
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(titulo, color = p.texto, fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
+        Spacer(Modifier.height(6.dp))
+        Text(texto, color = p.textoSecundario, fontSize = 16.sp, textAlign = TextAlign.Center)
     }
 }
 
 private data class CampoFixo(val linha: Int, val sub: String)
 
-/** Nível 0 · campo semântico, fixo no topo enquanto o grupo rola (.cat-n0; .fixado com sombra e o subcampo). */
+/**
+ * Nível 0 · campo semântico ou letra, fixo no topo enquanto o grupo rola (.cat-n0). Grudado,
+ * vira só indicação de lugar: sem a seta, com o subcampo atual e sem recolher ao toque.
+ */
 @Composable
-private fun TituloCampo(linha: Linha.TituloCampo, fixado: Boolean, sub: String, medir: (Int) -> Unit, alternar: () -> Unit) {
+private fun TituloCampo(
+    linha: Linha.TituloCampo, fixado: Boolean, sub: String, destaque: Any?, medir: (Int) -> Unit, alternar: () -> Unit,
+) {
     val p = LocalPaleta.current
-    val giro by animateFloatAsState(if (linha.colapsado) -90f else 0f, if (LocalSemAnimacao.current) snap() else spring(), label = "seta")
-    Row(
+    val giro by animateFloatAsState(if (linha.colapsado) -90f else 0f, tween(duracao(200)), label = "seta")
+    val opacidadeSeta by animateFloatAsState(if (fixado) 0f else 1f, tween(duracao(150)), label = "setaFixa")
+    val brilho = intensidadeDestaque(destaque, 2400, 0.45f)
+    Box(
         Modifier.fillMaxWidth().onSizeChanged { medir(it.height) }
-            .shadow(if (fixado) 6.dp else 0.dp, RectangleShape, clip = false).background(p.fundo).padding(horizontal = 14.dp).padding(top = 8.dp)
-            .drawBehind { drawLine(if (linha.colapsado) p.bordaForte else p.borda, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }
-            .clickable(role = Role.Button, onClick = alternar)
-            .semantics { heading(); contentDescription = "${linha.nome}, ${linha.total} termos, ${if (linha.colapsado) "recolhido" else "expandido"}" }
-            .heightIn(min = 48.dp).padding(bottom = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+            .shadow(if (fixado) 6.dp else 0.dp, RectangleShape, clip = false).background(p.fundo).padding(top = 8.dp),
     ) {
-        Box(Modifier.size(30.dp).clip(CircleShape).background(p.primariaClara), contentAlignment = Alignment.Center) {
-            Icon(Icones.Chevron, null, tint = p.primaria, modifier = Modifier.size(16.dp).rotate(giro))
-        }
-        // Contador colado ao nome, como no HTML (o nome só encolhe se faltar espaço)
-        Text(
-            linha.nome, color = p.texto, fontSize = 20.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp,
-            maxLines = if (fixado) 1 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
-        )
-        // Subcampo em que a pessoa está (.cat-sub-fixa), só com o campo grudado no topo
-        if (fixado && sub.isNotEmpty()) {
+        Row(
+            Modifier.fillMaxWidth()
+                .drawBehind { drawLine(if (linha.colapsado) p.bordaForte else p.borda, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }
+                .clip(RoundedCornerShape(Raios.normal)).background(p.primaria.copy(alpha = 0.16f * brilho))
+                .tocavel(1f, habilitado = !fixado, onClick = alternar)
+                .semantics { heading(); contentDescription = "${linha.nome}, ${linha.total} termos, ${if (linha.colapsado) "recolhido" else "expandido"}" }
+                .heightIn(min = 48.dp).padding(bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (!fixado || opacidadeSeta > 0f) {
+                Box(
+                    Modifier.size(30.dp).alpha(opacidadeSeta).clip(CircleShape).background(p.primariaClara),
+                    contentAlignment = Alignment.Center,
+                ) { Icone(Icones.Chevron, p.primaria, 16.dp, Modifier.rotate(giro), traco = 1.4f) }
+            }
+            // Nome, subcampo atual (só grudado) e o contador colado ao nome
             Text(
-                sub, color = p.textoSecundario, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                linha.nome, color = p.texto, fontSize = 21.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp, lineHeight = 1.25.em,
+                maxLines = if (fixado) 1 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+            )
+            if (fixado && sub.isNotEmpty()) {
+                Text(
+                    sub, color = p.textoSecundario, fontSize = 15.75.sp, fontWeight = FontWeight.SemiBold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                )
+            }
+            Text(
+                linha.total.toString(), color = p.primaria, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(p.primariaClara).padding(horizontal = 10.dp, vertical = 3.dp),
             )
         }
-        Text(
-            linha.total.toString(), color = p.primaria, fontSize = 13.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.clip(RoundedCornerShape(50)).background(p.primariaClara).padding(horizontal = 10.dp, vertical = 3.dp),
-        )
     }
 }
 
-/** Atalhos para os subcampos, abaixo do título do campo (.subcategorias-inline). */
+/** Atalhos para os subcampos, abaixo do título do campo (.subcategorias-inline): rolam até eles. */
 @Composable
-private fun AtalhosSubcampos(nomes: List<String>, ir: (String) -> Unit) {
+private fun AtalhosSubcampos(itens: List<Pair<String, String>>, ir: (String) -> Unit) {
     val p = LocalPaleta.current
     LazyRow(
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+        Modifier.fillMaxWidth().padding(top = 4.dp),
+        contentPadding = PaddingValues(top = 2.dp, bottom = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        items(nomes) { nome ->
+        items(itens, key = { it.second }) { (nome, caminho) ->
             Text(
-                nome, color = p.texto, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.clip(RoundedCornerShape(50)).border(1.dp, p.borda, RoundedCornerShape(50))
-                    .clickable(role = Role.Button) { ir(nome) }.padding(horizontal = 14.dp, vertical = 7.dp),
+                nome, color = p.texto, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                modifier = Modifier.clip(RoundedCornerShape(50)).border(1.dp, p.bordaForte, RoundedCornerShape(50))
+                    .tocavel(0.97f) { ir(caminho) }.heightIn(min = 36.dp).padding(horizontal = 14.dp, vertical = 7.dp),
             )
         }
     }
@@ -641,386 +864,81 @@ private fun AtalhosSubcampos(nomes: List<String>, ir: (String) -> Unit) {
 
 /** Níveis 1 (subcampo) e 2+ (rótulo com trilha "Pai › Filho"): .cat-n1 e .cat-n2. */
 @Composable
-private fun TituloNivel(linha: Linha.Titulo, alternar: () -> Unit) {
+private fun TituloNivel(linha: Linha.Titulo, destaque: Any?, alternar: () -> Unit) {
     val p = LocalPaleta.current
-    val giro by animateFloatAsState(if (linha.colapsado) -90f else 0f, if (LocalSemAnimacao.current) snap() else spring(), label = "seta")
+    val giro by animateFloatAsState(if (linha.colapsado) -90f else 0f, tween(duracao(200)), label = "seta")
+    val brilho = intensidadeDestaque(destaque, 2400, 0.45f)
     val n1 = linha.nivelVisual <= 1
-    val corSeta = if (n1) p.primariaHover else p.textoSecundario
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(top = if (n1) 12.dp else 8.dp)
-            .clickable(role = Role.Button, onClick = alternar)
+        Modifier.fillMaxWidth().padding(top = if (n1) 12.dp else 8.dp)
+            .clip(RoundedCornerShape(Raios.normal)).background(p.primaria.copy(alpha = 0.16f * brilho))
+            .tocavel(1f, onClick = alternar)
             .semantics { heading() }.heightIn(min = 44.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Icon(Icones.Chevron, null, tint = corSeta, modifier = Modifier.size(if (n1) 18.dp else 15.dp).rotate(giro))
-        val nome = buildAnnotatedString {
-            if (linha.trilha.isNotEmpty()) append(linha.trilha.joinToString(" › ") + " › ")
-            withStyle(SpanStyle(color = if (n1) p.primariaHover else p.texto)) { append(linha.nome) }
-        }
         if (n1) {
-            Text(nome, color = p.primariaHover, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false))
-        } else {
+            Icone(Icones.Chevron, p.primariaHover, 18.dp, Modifier.rotate(giro), traco = 1.2f)
             Text(
                 buildAnnotatedString {
-                    if (linha.trilha.isNotEmpty()) append(linha.trilha.joinToString(" › ").uppercase() + " › ")
-                    withStyle(SpanStyle(color = p.texto)) { append(linha.nome.uppercase()) }
+                    if (linha.trilha.isNotEmpty()) append(linha.trilha.joinToString(" › ") + " › ")
+                    append(linha.nome)
                 },
-                color = p.textoSecundario, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.06.em,
+                color = p.primariaHover, fontSize = 18.sp, fontWeight = FontWeight.Bold, lineHeight = 1.3.em,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+        } else {
+            Icone(Icones.Chevron, p.textoSecundario, 15.dp, Modifier.rotate(giro), traco = 1.45f)
+            Text(
+                buildAnnotatedString {
+                    if (linha.trilha.isNotEmpty()) append(linha.trilha.joinToString(" › ") + " › ")
+                    withStyle(SpanStyle(color = p.texto)) { append(linha.nome) }
+                },
+                color = p.textoSecundario, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, lineHeight = 1.35.em,
                 modifier = Modifier.weight(1f, fill = false),
             )
         }
-        Text(linha.total.toString(), color = p.textoSecundario, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Text(linha.total.toString(), color = p.textoSecundario, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
-// ─── Cards ─────────────────────────────────────────────────────────────────────
+// ─── Cards e verbetes ──────────────────────────────────────────────────────────
 
 @Composable
-private fun LinhaCards(entradas: List<Entrada>, colunas: Int, acoes: AcoesMidia, abrir: (Entrada) -> Unit) {
+private fun LinhaCards(
+    entradas: List<Entrada>, colunas: Int, detalhes: Boolean, mostrarCategoria: Boolean, acoes: AcoesMidia, abrir: (Entrada) -> Unit,
+) {
     Row(
-        Modifier.fillMaxWidth().height(IntrinsicSize.Max).padding(horizontal = 14.dp).padding(top = 12.dp),
+        Modifier.fillMaxWidth().height(IntrinsicSize.Max).padding(top = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        entradas.forEach { e -> Cartao(e, colunas == 2, acoes, Modifier.weight(1f).fillMaxHeight()) { abrir(e) } }
+        entradas.forEach { e ->
+            Cartao(e, colunas == 2, detalhes, mostrarCategoria, acoes, Modifier.weight(1f).fillMaxHeight()) { abrir(e) }
+        }
         repeat(colunas - entradas.size) { Spacer(Modifier.weight(1f)) }
     }
 }
 
-/** Card do termo (card.tmpl): termo + pronúncia, tradução, classe e imagem à direita (embaixo em 2 colunas, acima). */
-@Composable
-private fun Cartao(e: Entrada, estreito: Boolean, acoes: AcoesMidia, modifier: Modifier, abrir: () -> Unit) {
-    val p = LocalPaleta.current
-    val imagem = e.primeiraImagem?.takeIf { acoes.midias.existe(it) }
-    val pronuncia = e.pronuncias.firstOrNull { acoes.midias.existe(it.arquivo) }
-    val forma = RoundedCornerShape(Raios.normal)
-    Box(
-        modifier.clip(forma).background(p.superficie).border(1.dp, p.borda, forma)
-            .clickable(role = Role.Button, onClick = abrir)
-            .semantics { contentDescription = "${e.termo}. Abrir detalhes" },
-    ) {
-        val texto: @Composable (Modifier) -> Unit = { mod ->
-            Column(mod, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        e.termo, color = p.primaria, fontSize = if (estreito) 16.sp else 18.sp, fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.2).sp, modifier = Modifier.weight(1f, fill = false),
-                    )
-                    if (pronuncia != null) BotaoMidia(pronuncia.arquivo, pronuncia.video, 28.dp, acoes, "pronúncia de ${e.termo}")
-                }
-                val traducao = e.acepcoes.firstOrNull()?.traducao.orEmpty()
-                if (traducao.isNotBlank()) Text(traducao, color = p.textoSecundario, fontSize = if (estreito) 13.6.sp else 14.7.sp)
-                if (e.classe.isNotBlank()) Etiqueta(e.classe, Modifier.padding(top = 6.dp))
-            }
-        }
-        if (estreito) {
-            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (imagem != null) ImagemMidia(imagem, acoes.midias, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(Raios.pequeno)), 400)
-                texto(Modifier.fillMaxWidth())
-            }
-        } else {
-            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                texto(Modifier.weight(1f))
-                if (imagem != null) ImagemMidia(imagem, acoes.midias, Modifier.size(84.dp).clip(RoundedCornerShape(Raios.pequeno)), 300)
-            }
-        }
-    }
-}
-
-/** Pílula da classe gramatical (.tag). */
-@Composable
-private fun Etiqueta(texto: String, modifier: Modifier = Modifier) {
-    val p = LocalPaleta.current
-    Text(
-        texto, color = p.primaria, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.2.sp,
-        modifier = modifier.clip(RoundedCornerShape(50)).background(p.primariaClara).padding(horizontal = 12.dp, vertical = 3.dp),
-    )
-}
-
-/** Botão redondo de áudio/vídeo (.btn-audio): som, pausa enquanto toca, ou play para vídeo. */
-@Composable
-fun BotaoMidia(caminho: String, video: Boolean, tamanho: Dp, acoes: AcoesMidia, descricao: String) {
-    val p = LocalPaleta.current
-    val dono = remember { Any() }
-    // Com o vídeo aberto, o próprio botão vira "fechar" (resetarBotaoVideo do HTML)
-    val videoAberto = video && acoes.video.value?.dono === dono
-    val tocando = videoAberto || (!video && acoes.audio.tocando.value == caminho)
-    Box(
-        Modifier.size(tamanho).then(if (video) Modifier.donoDoVideo(acoes, dono) else Modifier)
-            .clip(CircleShape).background(if (tocando) p.acento else p.primariaClara)
-            .border(1.dp, if (tocando) Color.Transparent else p.borda, CircleShape)
-            .clickable(role = Role.Button) { if (video) acoes.alternarVideo(caminho, dono) else acoes.tocarAudio(caminho) }
-            .semantics {
-                contentDescription = when {
-                    videoAberto -> "Fechar vídeo de "
-                    video -> "Assistir "
-                    tocando -> "Parar "
-                    else -> "Ouvir "
-                } + descricao
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            when { videoAberto -> Icones.Fechar; video -> Icones.Play; tocando -> Icones.Pausa; else -> Icones.Som },
-            null, tint = if (tocando) Color.White else p.primaria, modifier = Modifier.size(if (tamanho < 30.dp) 15.dp else 18.dp),
-        )
-    }
-}
-
-@Composable
-fun ImagemMidia(caminho: String, midias: MidiasOffline, modifier: Modifier, ladoMaximo: Int, escala: ContentScale = ContentScale.Crop) {
-    val p = LocalPaleta.current
-    val context = LocalContext.current
-    val bitmap by produceState<android.graphics.Bitmap?>(null, caminho) {
-        value = midias.uri(caminho, pedirSeFaltar = false)?.let { CarregadorImagens.carregar(context, it, ladoMaximo) }
-    }
-    Box(modifier.background(p.superficie2)) {
-        bitmap?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = escala) }
-    }
-}
-
-// ─── Verbete por extenso (modo Lista, lista.tmpl) ──────────────────────────────
-
+/** Verbete do modo Lista (.entrada_lexical com lista.tmpl): faixa na primária e o marcador de salvar. */
 @Composable
 private fun VerbeteLista(
-    e: Entrada, detalhes: Boolean, salvo: Boolean, alternarSalvo: () -> Unit, acoes: AcoesMidia, navegar: (Tela) -> Unit,
+    e: Entrada, detalhes: Boolean, organizarAZ: Boolean, salvo: Boolean, destaque: Any?, alternarSalvo: () -> Unit,
+    acoes: AcoesMidia, navegar: (Tela) -> Unit, abrirRelacao: (String) -> Unit,
 ) {
     val p = LocalPaleta.current
-    Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(top = 10.dp, bottom = 10.dp)) {
-        Column(
-            Modifier.fillMaxWidth()
-                .drawBehind { drawLine(p.primaria, Offset(1.5.dp.toPx(), 0f), Offset(1.5.dp.toPx(), size.height), 3.dp.toPx()) }
-                .padding(start = 16.dp, top = 18.dp, bottom = 20.dp, end = 52.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            CabecalhoVerbete(e, detalhes, acoes)
-            e.acepcoes.forEachIndexed { i, a -> Acepcao(a, if (e.acepcoes.size > 1) "${i + 1}" else "", detalhes, acoes, navegar) }
-            if (e.relacionados.isNotBlank()) {
-                Text(buildAnnotatedString {
-                    withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = p.texto)) { append("Veja também: ") }
-                    withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = p.primaria)) { append(e.relacionados) }
-                }, fontSize = 15.sp)
-            }
-        }
-        // Marcador de salvar (.item-bookmark-btn); entradas do dicionário invertido não existem nos dados
-        if (!e.invertida) Box(
-            Modifier.align(Alignment.TopEnd).padding(top = 14.dp).size(44.dp).clip(CircleShape)
-                .background(if (salvo) p.acento else p.superficie2).border(1.dp, if (salvo) Color.Transparent else p.borda, CircleShape)
-                .clickable(role = Role.Button, onClick = alternarSalvo)
-                .semantics { contentDescription = if (salvo) "Remover ${e.termo} dos salvos" else "Salvar ${e.termo}" },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(if (salvo) Icones.SalvoMarcado else Icones.Salvar, null, tint = if (salvo) Color.White else p.textoSecundario, modifier = Modifier.size(22.dp))
-        }
+    val brilho = intensidadeDestaque(destaque, 1600, 0.35f)
+    Box(
+        Modifier.fillMaxWidth().padding(top = 20.dp)
+            .background(p.primaria.copy(alpha = 0.14f * brilho))
+            .drawBehind { drawRect(p.primaria, size = size.copy(width = 3.dp.toPx())) },
+    ) {
+        Verbete(
+            e, LugarVerbete.LISTA, detalhes, mostrarCategoria = organizarAZ, acoes = acoes, navegar = navegar,
+            abrirRelacao = abrirRelacao, modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = 18.dp, bottom = 20.dp),
+        )
+        BotaoJanela(
+            if (salvo) Icones.SalvoMarcado else Icones.Salvo, if (salvo) "Remover dos salvos" else "Salvar item",
+            ativo = salvo, modifier = Modifier.align(Alignment.TopEnd).padding(top = 14.dp, end = 14.dp), onClick = alternarSalvo,
+        )
     }
-}
-
-@Composable
-fun CabecalhoVerbete(e: Entrada, detalhes: Boolean, acoes: AcoesMidia) {
-    val p = LocalPaleta.current
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                e.termo, color = p.primaria, fontSize = 25.6.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.6).sp,
-                lineHeight = 29.sp, modifier = Modifier.align(Alignment.CenterVertically).semantics { heading() },
-            )
-            e.pronuncias.filter { acoes.midias.existe(it.arquivo) }.forEach {
-                Box(Modifier.align(Alignment.CenterVertically)) { BotaoMidia(it.arquivo, it.video, 34.dp, acoes, "pronúncia de ${e.termo}") }
-            }
-        }
-        val transcricoes = listOf(e.fonemica, e.fonetica).filter { it.isNotBlank() }
-        if (detalhes && (e.classe.isNotBlank() || transcricoes.isNotEmpty())) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (e.classe.isNotBlank()) Etiqueta(e.classe, Modifier.align(Alignment.CenterVertically))
-                transcricoes.forEach { ChipIpa(it) }
-            }
-        }
-    }
-}
-
-/** Transcrição fonêmica/fonética (.dict-audio-chip com .dict-chip-ipa). */
-@Composable
-private fun ChipIpa(ipa: String) {
-    val p = LocalPaleta.current
-    Text(
-        ipa, color = p.textoSecundario, fontSize = 16.sp, fontFamily = FontFamily.Monospace,
-        modifier = Modifier.clip(RoundedCornerShape(50)).background(p.superficie2).border(1.dp, p.borda, RoundedCornerShape(50))
-            .padding(horizontal = 12.dp, vertical = 5.dp),
-    )
-}
-
-/**
- * Acepção (.dict-sense-card de entrada.tmpl e lista.tmpl). [numero] só quando há mais de uma,
- * como NUMERO_PONTO do HTML. No dicionário invertido, a tradução é a palavra da língua, com a
- * pronúncia e, em "Detalhes", a classe e a transcrição dela.
- */
-@Composable
-fun Acepcao(a: Acepcao, numero: String, detalhes: Boolean, acoes: AcoesMidia, navegar: (Tela) -> Unit) {
-    val p = LocalPaleta.current
-    Column {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            val centro = Modifier.align(Alignment.CenterVertically)
-            if (numero.isNotBlank()) Text("$numero.", color = p.acentoForte, fontSize = 16.8.sp, fontWeight = FontWeight.ExtraBold, modifier = centro)
-            if (a.traducao.isNotBlank()) Text(a.traducao, color = p.texto, fontSize = 18.6.sp, fontWeight = FontWeight.Bold, modifier = centro)
-            a.reversa?.let { r ->
-                r.pronuncia?.takeIf { acoes.midias.existe(it.arquivo) }?.let {
-                    Box(centro) { BotaoMidia(it.arquivo, it.video, 28.dp, acoes, "pronúncia de ${a.traducao}") }
-                }
-                if (detalhes && r.classe.isNotBlank()) {
-                    Text(r.classe, color = p.textoSecundario, fontSize = 15.sp, fontStyle = FontStyle.Italic, modifier = centro)
-                }
-                if (detalhes) listOf(r.fonemica, r.fonetica).filter { it.isNotBlank() }.forEach { Box(centro) { ChipIpa(it) } }
-            }
-            if (a.descricao.isNotBlank()) Text(a.descricao, color = p.textoSecundario, fontSize = 16.sp, modifier = centro)
-        }
-        if (a.exemplos.isNotEmpty()) {
-            Column(Modifier.padding(top = 12.dp).fillMaxWidth().drawBehind { drawLine(p.borda, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }) {
-                a.exemplos.forEachIndexed { i, ex ->
-                    Column(
-                        Modifier.fillMaxWidth().then(
-                            if (i < a.exemplos.lastIndex) Modifier.drawBehind {
-                                drawLine(p.borda, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
-                            } else Modifier,
-                        ).padding(vertical = 12.dp),
-                    ) {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 4.dp)) {
-                            if (ex.texto.isNotBlank()) {
-                                Text(ex.texto, color = p.primaria, fontSize = 16.3.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.CenterVertically))
-                            }
-                            if (acoes.midias.existe(ex.audio)) Box(Modifier.align(Alignment.CenterVertically)) { BotaoMidia(ex.audio, false, 28.dp, acoes, "exemplo") }
-                        }
-                        if (ex.traducao.isNotBlank()) Text(ex.traducao, color = p.textoSecundario, fontSize = 16.sp)
-                    }
-                }
-            }
-        }
-        val imagens = a.imagens.filter { acoes.midias.existe(it.arquivo) }
-        val videos = a.videos.filter { acoes.midias.existe(it) }
-        imagens.forEach { img ->
-            CartaoMidia(Modifier.padding(top = 14.dp).clickable { navegar(Tela.Foto(img.arquivo, img.legenda)) }) {
-                ImagemMidia(img.arquivo, acoes.midias, Modifier.fillMaxWidth().aspectRatio(4f / 3f), 900, ContentScale.Fit)
-                if (img.legenda.isNotBlank()) Text(img.legenda, color = p.textoSecundario, fontSize = 14.sp, modifier = Modifier.padding(10.dp))
-            }
-        }
-        videos.forEach { v ->
-            val dono = remember { Any() }
-            val aberto = acoes.video.value?.dono === dono
-            CartaoMidia(
-                Modifier.padding(top = 14.dp).donoDoVideo(acoes, dono).clickable { acoes.alternarVideo(v, dono) }
-                    .semantics { contentDescription = if (aberto) "Fechar vídeo" else "Assistir vídeo" },
-            ) {
-                Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black), contentAlignment = Alignment.Center) {
-                    Box(
-                        Modifier.size(56.dp).clip(CircleShape).background(if (aberto) p.acento else Color.White.copy(alpha = 0.9f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(if (aberto) Icones.Fechar else Icones.Play, null, tint = if (aberto) Color.White else Color.Black, modifier = Modifier.size(28.dp))
-                    }
-                }
-            }
-        }
-        // Notas (.dict-extra)
-        a.extras.forEach {
-            Text(
-                it, color = p.acentoForte, fontSize = 15.2.sp,
-                modifier = Modifier.padding(top = 14.dp).fillMaxWidth().clip(RoundedCornerShape(Raios.pequeno)).background(p.acentoClaro)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-            )
-        }
-        a.textos.forEach { t ->
-            Column(
-                Modifier.padding(top = 14.dp).fillMaxWidth().clip(RoundedCornerShape(Raios.normal)).background(p.superficie)
-                    .border(1.dp, p.borda, RoundedCornerShape(Raios.normal)).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                if (t.titulo.isNotBlank()) Text(t.titulo, color = p.texto, fontSize = 16.3.sp, fontWeight = FontWeight.Bold)
-                if (t.naoLiteral.isNotBlank()) Text(t.naoLiteral, color = p.textoSecundario, fontStyle = FontStyle.Italic, fontSize = 16.sp)
-                t.frases.forEach { f ->
-                    if (f.original.isNotBlank()) Text(f.original, color = p.primaria, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-                    if (f.traducao.isNotBlank()) Text(f.traducao, color = p.textoSecundario, fontSize = 14.4.sp)
-                }
-            }
-        }
-    }
-}
-
-/** Moldura das mídias do verbete (.dict-media-card): 85% da largura no celular. */
-@Composable
-private fun CartaoMidia(modifier: Modifier, conteudo: @Composable () -> Unit) {
-    val p = LocalPaleta.current
-    Column(
-        modifier.fillMaxWidth(0.85f).clip(RoundedCornerShape(Raios.pequeno)).background(p.superficie)
-            .border(1.dp, p.borda, RoundedCornerShape(Raios.pequeno)),
-    ) { conteudo() }
-}
-
-// ─── Categorias (.tela-categorias do HTML) ─────────────────────────────────────
-
-/** Árvore de campos e subcampos ("Geral" e vazios não entram): campos na ordem do gerador, subcampos em ordem alfabética. */
-private fun arvoreCategorias(entradas: List<Entrada>, ordemCategorias: List<String>): List<Pair<String, Int>> {
-    class No { val filhos = HashMap<String, No>() }
-    val raiz = No()
-    entradas.forEach { e ->
-        var no = raiz
-        (listOf(e.categoria) + e.subcategorias).map { it.trim() }.filter { it.isNotEmpty() && it != "Geral" }.forEach { v ->
-            no = no.filhos.getOrPut(v) { No() }
-        }
-    }
-    val linhas = ArrayList<Pair<String, Int>>()
-    fun percorrer(no: No, nivel: Int) {
-        val comparador: Comparator<in String> = if (nivel == 0) comparadorCampos(ordemCategorias) else colador
-        no.filhos.keys.sortedWith(comparador).forEach { nome ->
-            linhas.add(nome to nivel)
-            percorrer(no.filhos.getValue(nome), nivel + 1)
-        }
-    }
-    percorrer(raiz, 0)
-    return linhas
-}
-
-@Composable
-private fun TelaCategorias(dic: Dicionario, atual: String, fechar: () -> Unit, escolher: (String) -> Unit) {
-    val p = LocalPaleta.current
-    val linhas = remember(dic) { arvoreCategorias(dic.entradas, dic.config.ordemCategorias) }
-    Column(Modifier.fillMaxSize().background(p.fundo)) {
-        Row(
-            Modifier.fillMaxWidth().background(p.superficie)
-                .drawBehind { drawLine(p.borda, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }
-                .statusBarsPadding().heightIn(min = 60.dp).padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("Categorias", color = p.texto, fontSize = 17.6.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).semantics { heading() })
-            Box(
-                Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = fechar)
-                    .semantics { contentDescription = "Fechar categorias" },
-                contentAlignment = Alignment.Center,
-            ) { Icon(Icones.Fechar, null, tint = p.texto, modifier = Modifier.size(22.dp)) }
-        }
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(top = 8.dp, bottom = 40.dp)) {
-            item(key = "todas") { LinhaCategoria("Todas as categorias", 0, atual.isEmpty()) { escolher("") } }
-            items(linhas.size, key = { "c:$it" }) { i ->
-                val (nome, nivel) = linhas[i]
-                LinhaCategoria(nome, nivel, nome == atual) { escolher(nome) }
-            }
-        }
-        Spacer(Modifier.navigationBarsPadding())
-    }
-}
-
-/** .categoria-linha: nível 0 em destaque, subníveis recuados; a escolhida com fundo claro. */
-@Composable
-private fun LinhaCategoria(nome: String, nivel: Int, ativa: Boolean, onClick: () -> Unit) {
-    val p = LocalPaleta.current
-    Text(
-        nome,
-        color = if (ativa || nivel == 0) p.primaria else p.texto,
-        fontSize = 15.2.sp,
-        fontWeight = if (ativa || nivel == 0) FontWeight.Bold else FontWeight.Normal,
-        modifier = Modifier.fillMaxWidth().background(if (ativa) p.primariaClara else Color.Transparent)
-            .drawBehind { drawLine(p.borda, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { selected = ativa }
-            .heightIn(min = 52.dp).wrapContentHeight(Alignment.CenterVertically)
-            .padding(start = (20 + nivel * 18).dp, end = 20.dp, top = 15.dp, bottom = 15.dp),
-    )
 }

@@ -1,17 +1,23 @@
-// Contrato de dados com o app Android nativo (android-template-nativo/), versão 1.
+// Contrato de dados com o app Android nativo (android-template-nativo/), versão 2.
 //
 //   assets/dados.json   → montarDadosApp(): as entradas, no formato de Dados.kt
-//   assets/config.json  → montarConfigApp(): nome, créditos, introdução, citação e cores do tema
+//   assets/config.json  → montarConfigApp(): nome, créditos, introdução, citação, licença, ordem
+//                         das categorias e das letras, e cores do tema
+//
+// Versão 2 (o app lê também a 1, com valores padrão): descricao, letra e ordemAlfa da entrada,
+// exemplos com vários áudios (audios), áudio das frases dos textos, licença e ordemLetras.
 //
 // As entradas de entrada são as mesmas que vão para o HTML (extrairDadosEntrada em
 // exportadorBase.js, já com os caminhos de mídia relativos: "audio/x.mp3", "foto/y.jpg"...).
 // Só funções puras: o mesmo módulo serve ao gerador no navegador e aos testes em Node.
 
 import { renderizarReferenciasAbnt } from '../core/bibliografiaAbnt.js';
+import { identificarLicenca } from '../core/licencas.js';
 
-export const VERSAO_DADOS_APP = 1;
+export const VERSAO_DADOS_APP = 2;
 
 const texto = (v) => (v === undefined || v === null) ? '' : String(v).trim();
+const escapar = (v) => texto(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const lista = (v) => Array.isArray(v) ? v : [];
 
 // "a ~ b ~ c" → ['a', 'b', 'c'] (separador usado em AUDIO / AUDIO_TIPOS)
@@ -31,11 +37,24 @@ function pronuncias(arquivo, tipo) {
     });
 }
 
-function converterTexto(t) {
+// Caminho de uma mídia como o resolverMidia() do HTML: o mapa de mídias do exportador
+// (nome no CSV → caminho no pacote) e, sem ele, a pasta padrão do tipo.
+function resolverMidia(nome, pasta, midias) {
+    const n = texto(nome);
+    if (!n) return '';
+    if (/^(https?:|data:|blob:)/i.test(n) || n.startsWith(pasta + '/')) return n;
+    const mapeado = midias && typeof midias[n] === 'string' ? midias[n] : '';
+    if (mapeado && !/^(data:|blob:)/.test(mapeado)) return mapeado;
+    return /[\/\\]/.test(n) ? n : `${pasta}/${n}`;
+}
+
+function converterTexto(t, midias) {
     const frases = [];
     for (const variacao of lista(t.VARIACOES)) {
         for (const f of lista(variacao.FRASES)) {
-            if (texto(f.ORIGINAL) || texto(f.TRADUCAO)) frases.push({ original: texto(f.ORIGINAL), traducao: texto(f.TRADUCAO) });
+            if (texto(f.ORIGINAL) || texto(f.TRADUCAO)) {
+                frases.push({ original: texto(f.ORIGINAL), traducao: texto(f.TRADUCAO), audio: resolverMidia(f.AUDIO_ARQUIVO, 'audio', midias) });
+            }
         }
     }
     return {
@@ -45,7 +64,7 @@ function converterTexto(t) {
     };
 }
 
-function converterEntrada(e, indice) {
+function converterEntrada(e, indice, midias) {
     const audios = separar(e.AUDIO);
     const tipos = separar(e.AUDIO_TIPOS);
     // Subcampos por posição (SUB_CAMPO_SEMANTICO, _1 … _6), como o HTML compara nível a nível
@@ -56,6 +75,9 @@ function converterEntrada(e, indice) {
         id: texto(e.ID) || String(indice + 1),
         // Posição definida na etapa Estrutura (ordem das entradas e alfabeto da língua)
         ordem: e._ORDEM ?? indice,
+        // "Organizar de A a Z": letra inicial no alfabeto da língua e posição nessa ordem
+        letra: texto(e._LETRA),
+        ordemAlfa: typeof e._ORDEM_ALFA === 'number' ? e._ORDEM_ALFA : -1,
         termo: texto(e.TERMO),
         classe: texto(e.CLASSE),
         categoria: texto(e.CAMPO_SEMANTICO),
@@ -63,6 +85,7 @@ function converterEntrada(e, indice) {
         subcategorias,
         fonemica: texto(e.FONEMICA),
         fonetica: texto(e.FONETICA),
+        descricao: texto(e.DESCRICAO_ENTRADA),
         pronuncias: audios.flatMap((arquivo, i) => pronuncias(arquivo, tipos[i] === 'video' ? 'video' : 'audio')).filter(p => p.arquivo),
         relacionados: texto(e.ITENS_RELACIONADOS),
         // Mesmas relações, por tipo e com o id da entrada de destino (para links no app)
@@ -74,22 +97,28 @@ function converterEntrada(e, indice) {
             numero: texto(s.NUMERO),
             traducao: texto(s.TRADUCAO),
             descricao: texto(s.DESCRICAO),
-            exemplos: lista(s.EXEMPLOS).map(x => ({ texto: texto(x.TRANS), traducao: texto(x.TRAD), audio: texto(x.AUDIO) }))
-                .filter(x => x.texto || x.traducao || x.audio),
+            // Vários áudios na mesma célula ("a.mp3 ~ b.mp3"), um botão para cada, como no HTML;
+            // "audio" fica com o primeiro, para apps da versão 1
+            exemplos: lista(s.EXEMPLOS).map(x => {
+                const audios = separar(x.AUDIO).map(a => resolverMidia(a, 'audio', midias)).filter(Boolean);
+                return { texto: texto(x.TRANS), traducao: texto(x.TRAD), audio: audios[0] || '', audios };
+            }).filter(x => x.texto || x.traducao || x.audio),
             imagens: lista(s.IMAGENS).map(i => ({ arquivo: texto(i.ARQUIVO), legenda: texto(i.LEGENDA) })).filter(i => i.arquivo),
             videos: lista(s.VIDEOS).map(v => texto(v.ARQUIVO)).filter(Boolean),
             extras: lista(s.EXTRAS).map(x => texto(x.TEXTO)).filter(Boolean),
-            textos: lista(s.TEXTOS_ESTRUTURADOS).map(converterTexto),
+            textos: lista(s.TEXTOS_ESTRUTURADOS).map(t => converterTexto(t, midias)),
         })),
     };
 }
 
 /**
  * @param {Array<object>} entradas - entradas convertidas por extrairDadosEntrada (com ID)
+ * @param {{ midias?: Object<string, string> }} [opcoes] - mapa de mídias do exportador
+ *        (nome no CSV → caminho), para as mídias que extrairDadosEntrada não resolve (frases)
  * @returns {{ versao: number, entradas: Array<object> }}
  */
-export function montarDadosApp(entradas) {
-    const convertidas = entradas.map(converterEntrada);
+export function montarDadosApp(entradas, opcoes = {}) {
+    const convertidas = entradas.map((e, i) => converterEntrada(e, i, opcoes.midias));
     // IDs repetidos quebrariam a lista do app (chaves únicas): o repetido ganha sufixo
     const vistos = new Set();
     for (const e of convertidas) {
@@ -153,6 +182,24 @@ export function montarPartesCitacao(meta = {}) {
 }
 
 /**
+ * Licença como a janela "Licença" do HTML (exportadorHtmlCards.js): texto integral (modo
+ * "arquivo") ou link, com sigla e nome quando é uma licença conhecida. Sem os dois, o app
+ * esconde a janela.
+ */
+function montarLicenca(meta) {
+    const modo = texto(meta.licencaModo);
+    const textoLic = texto(meta.licencaTexto);
+    const url = texto(meta.licencaUrl);
+    const base = { modo, texto: '', url: '', rotulo: '', nome: '', nomeArquivo: texto(meta.nomeArquivoLicenca) || 'licenca.txt' };
+    if (modo === 'arquivo' || (!modo && textoLic)) return { ...base, modo: 'arquivo', texto: textoLic };
+    if ((modo === 'link' || (!modo && url)) && url) {
+        const conhecida = identificarLicenca(url);
+        return { ...base, modo: 'link', url, rotulo: conhecida ? conhecida.rotulo : '', nome: conhecida ? conhecida.nome : '' };
+    }
+    return base;
+}
+
+/**
  * @param {{ tituloHtml?: string, autor?: string, versao?: string, ano?: string, introHtml?: string,
  *           referencia?: string, citacao?: { autores?: string, local?: string, editor?: string, link?: string },
  *           tema?: { light?: object, dark?: object } }} meta - coletarMetadadosExportacao()
@@ -177,6 +224,19 @@ export function montarConfigApp(meta = {}) {
 
     const citacaoLivre = texto(meta.referencia);
     const citacaoPadrao = [autores && `${autores}.`, `${titulo}.`, complemento].filter(Boolean).join(' ');
+    // Mesmos textos das janelas "Como citar" e "Referências" do HTML (título da citação em
+    // negrito; referências ABNT com itálico), para o app mostrar igual
+    const citacaoHtml = citacaoLivre
+        ? escapar(citacaoLivre).replace(/\r?\n/g, '<br>')
+        : [autores && `${escapar(autores)}.`, `<strong>${escapar(titulo)}</strong>.`, escapar(complemento)].filter(Boolean).join(' ');
+    let referenciasHtml = texto(meta.referenciasHtml);
+    if (!referenciasHtml && meta.bibliografiaBib) {
+        try {
+            referenciasHtml = renderizarReferenciasAbnt(meta.bibliografiaBib, 'html');
+        } catch (e) {
+            console.warn('⚠️ Falha ao renderizar referências ABNT em HTML para app Android:', e);
+        }
+    }
 
     return {
         versao: VERSAO_DADOS_APP,
@@ -186,14 +246,12 @@ export function montarConfigApp(meta = {}) {
         ano,
         introducao: texto(meta.introHtml),
         referencias,
-        licenca: {
-            modo: texto(meta.licencaModo),
-            texto: texto(meta.licencaTexto),
-            url: texto(meta.licencaUrl),
-            nomeArquivo: texto(meta.nomeArquivoLicenca) || 'licenca.txt',
-        },
+        licenca: montarLicenca(meta),
         citacao: citacaoLivre || citacaoPadrao,
+        citacaoHtml,
+        referenciasHtml,
         ordemCategorias: lista(meta.ordemCategorias).map(texto).filter(Boolean),
+        ordemLetras: lista(meta.ordemLetras).map(texto).filter(Boolean),
         tema: {
             claro: converterCores(meta.tema && meta.tema.light),
             escuro: converterCores(meta.tema && meta.tema.dark),

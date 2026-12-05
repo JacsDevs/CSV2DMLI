@@ -1,0 +1,560 @@
+@file:OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
+
+package br.com.csv2dmli.nativo
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withLink
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
+
+// Card e verbete com a marcação dos modelos do HTML (card.tmpl, entrada.tmpl e lista.tmpl) e
+// o CSS de config/templates/html-cards/template.html no celular (.card, .dict-*).
+
+/** Onde o verbete aparece: aberto em tela cheia (entrada.tmpl) ou no modo Lista (lista.tmpl). */
+enum class LugarVerbete { ABERTO, LISTA }
+
+/** Filtro das imagens do HTML: saturate(0.88) nos cards e saturate(0.9) nas mídias. */
+private fun saturacao(s: Float) = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(s) })
+
+// ─── Mídia ─────────────────────────────────────────────────────────────────────
+
+/**
+ * Botão redondo de áudio/vídeo (.btn-audio, 34 px; [pequeno] .btn-audio-sm, 28 px): som, pausa
+ * enquanto toca (na cor de acento), ou play para vídeo.
+ */
+@Composable
+fun BotaoMidia(caminho: String, video: Boolean, acoes: AcoesMidia, descricao: String, pequeno: Boolean = false) {
+    val p = LocalPaleta.current
+    val dono = remember { Any() }
+    // Com o vídeo aberto, o próprio botão mostra que está tocando (e fecha ao tocar de novo)
+    val videoAberto = video && acoes.video.value?.dono === dono
+    val tocando = videoAberto || (!video && acoes.audio.tocando.value == caminho && acoes.leitura.value == null)
+    val tamanho = if (pequeno) 28.dp else 34.dp
+    Box(
+        Modifier.size(tamanho).then(if (video) Modifier.donoDoVideo(acoes, dono) else Modifier)
+            .clip(CircleShape).background(if (tocando) p.acento else p.primariaClara)
+            .border(1.dp, if (tocando) Color.Transparent else p.borda, CircleShape)
+            .tocavel(0.92f, descricao = when {
+                videoAberto -> "Fechar vídeo de "
+                video -> "Assistir "
+                tocando -> "Parar "
+                else -> "Ouvir "
+            } + descricao) { if (video) acoes.alternarVideo(caminho, dono) else acoes.tocarAudio(caminho) },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icone(
+            when { videoAberto -> Icones.Pausa; video -> Icones.Play; tocando -> Icones.Pausa; else -> Icones.Som },
+            if (tocando) p.acentoContraste else p.primaria, if (pequeno) 15.dp else 18.dp,
+        )
+    }
+}
+
+/** Imagem dos assets ou de um pacote baixado, recortada ou contida em [modifier]. */
+@Composable
+fun ImagemMidia(
+    caminho: String, midias: MidiasOffline, modifier: Modifier, ladoMaximo: Int,
+    escala: ContentScale = ContentScale.Crop, filtro: ColorFilter? = null,
+) {
+    val p = LocalPaleta.current
+    val context = LocalContext.current
+    val bitmap by produceState<android.graphics.Bitmap?>(null, caminho) {
+        value = midias.uri(caminho, pedirSeFaltar = false)?.let { CarregadorImagens.carregar(context, it, ladoMaximo) }
+    }
+    Box(modifier.background(p.superficie2)) {
+        bitmap?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = escala, colorFilter = filtro) }
+    }
+}
+
+/** Imagem na proporção dela, na largura toda (img { width: 100% } com altura automática). */
+@Composable
+private fun ImagemNatural(caminho: String, midias: MidiasOffline, descricao: String) {
+    val context = LocalContext.current
+    val bitmap by produceState<android.graphics.Bitmap?>(null, caminho) {
+        value = midias.uri(caminho, pedirSeFaltar = false)?.let { CarregadorImagens.carregar(context, it, 1200) }
+    }
+    val b = bitmap
+    if (b == null || b.height == 0) {
+        Box(Modifier.fillMaxWidth().aspectRatio(4f / 3f))
+    } else {
+        Image(
+            b.asImageBitmap(), descricao.ifBlank { null }, Modifier.fillMaxWidth().aspectRatio(b.width.toFloat() / b.height),
+            contentScale = ContentScale.Fit, colorFilter = saturacao(0.9f),
+        )
+    }
+}
+
+/**
+ * Vídeo da acepção no próprio quadro (<video controls> do HTML): parado mostra o play; tocando,
+ * os controles do player. Um vídeo por vez.
+ */
+@Composable
+private fun VideoEmbutido(caminho: String, acoes: AcoesMidia) {
+    val dono = remember { Any() }
+    val ativo = acoes.videoEmbutido.value === dono
+    DisposableEffect(dono) { onDispose { if (acoes.videoEmbutido.value === dono) acoes.videoEmbutido.value = null } }
+    Box(
+        Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (ativo) {
+            val context = LocalContext.current
+            val uri = remember(caminho) { acoes.midias.uri(caminho, pedirSeFaltar = false) }
+            if (uri != null) {
+                val player = remember(uri) {
+                    ExoPlayer.Builder(context).build().apply {
+                        setMediaItem(MediaItem.fromUri(uri))
+                        prepare()
+                        playWhenReady = true
+                    }
+                }
+                DisposableEffect(player) {
+                    val ouvinte = object : Player.Listener {
+                        override fun onPlayerError(error: PlaybackException) {
+                            Avisos.mostrar("Não foi possível reproduzir o vídeo.")
+                            acoes.videoEmbutido.value = null
+                        }
+                    }
+                    player.addListener(ouvinte)
+                    onDispose { player.removeListener(ouvinte); player.release() }
+                }
+                AndroidView(
+                    factory = {
+                        PlayerView(it).apply {
+                            this.player = player
+                            setShowNextButton(false)
+                            setShowPreviousButton(false)
+                            setBackgroundColor(android.graphics.Color.BLACK)
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        } else {
+            Box(
+                Modifier.fillMaxSize().tocavel(0.99f, descricao = "Assistir vídeo") {
+                    // Pede o pacote se a mídia ainda não foi baixada
+                    if (acoes.midias.uri(caminho) == null) return@tocavel
+                    acoes.pararTudo()
+                    acoes.videoEmbutido.value = dono
+                },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(Modifier.size(56.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.9f)), contentAlignment = Alignment.Center) {
+                    Icone(Icones.Play, Color.Black, 28.dp)
+                }
+            }
+        }
+    }
+}
+
+/** Moldura das mídias do verbete (.dict-media-card): 85% da largura no celular, sem raio. */
+@Composable
+private fun MolduraMidia(modifier: Modifier = Modifier, conteudo: @Composable () -> Unit) {
+    val p = LocalPaleta.current
+    Column(modifier.fillMaxWidth(0.85f).background(p.superficie).border(1.dp, p.borda)) { conteudo() }
+}
+
+// ─── Card (card.tmpl) ──────────────────────────────────────────────────────────
+
+/**
+ * Card do termo: [categoria] (só em Salvos), termo e pronúncia, tradução, classe (com
+ * Detalhes) e a imagem à direita; em 2 colunas, a imagem em cima (column-reverse).
+ */
+@Composable
+fun Cartao(e: Entrada, duasColunas: Boolean, detalhes: Boolean, mostrarCategoria: Boolean, acoes: AcoesMidia, modifier: Modifier, abrir: () -> Unit) {
+    val p = LocalPaleta.current
+    val imagem = e.primeiraImagem?.takeIf { acoes.midias.existe(it) }
+    val pronuncia = e.pronuncias.firstOrNull()?.takeIf { acoes.midias.existe(it.arquivo) }
+    val forma = RoundedCornerShape(Raios.normal)
+    val nomeAcessivel = if (e.modoPortugues) "${e.destaque}, ${e.termo}" else e.termo + (if (e.traducaoPrincipal.isNotBlank()) ", ${e.traducaoPrincipal}" else "")
+    Box(
+        modifier.clip(forma).background(p.superficie).border(1.dp, p.borda, forma)
+            .tocavel(0.99f, descricao = "$nomeAcessivel. Abrir detalhes", onClick = abrir),
+    ) {
+        val tamanhoTermo = if (duasColunas) 16.sp else 18.sp
+        val texto: @Composable (Modifier) -> Unit = { mod ->
+            Column(mod, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                if (mostrarCategoria && e.trilhaCategoria.isNotBlank()) {
+                    Text(e.trilhaCategoria, color = p.textoSecundario, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+                if (e.modoPortugues) {
+                    Text(textoFormatado(e.destaque), color = p.primaria, fontSize = tamanhoTermo, fontWeight = FontWeight.Bold, letterSpacing = (-0.2).sp, lineHeight = 1.3.em)
+                    Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            e.termo, color = p.texto, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, fontFamily = FonteVernaculo,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (pronuncia != null) BotaoMidia(pronuncia.arquivo, pronuncia.video, acoes, "pronúncia de ${e.termo}", pequeno = true)
+                    }
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            e.termo, color = p.primaria, fontSize = tamanhoTermo, fontWeight = FontWeight.Bold, fontFamily = FonteVernaculo,
+                            lineHeight = 1.3.em, modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (pronuncia != null) BotaoMidia(pronuncia.arquivo, pronuncia.video, acoes, "pronúncia de ${e.termo}", pequeno = true)
+                    }
+                    if (e.traducaoPrincipal.isNotBlank()) Text(textoFormatado(e.traducaoPrincipal), color = p.textoSecundario, fontSize = 14.sp)
+                }
+                // Rodapé = classe gramatical, só com "Detalhes" (a transcrição fica na lista e no verbete)
+                if (detalhes && e.classe.isNotBlank()) Etiqueta(e.classe, Modifier.padding(top = 6.dp))
+            }
+        }
+        if (duasColunas) {
+            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (imagem != null) {
+                    ImagemMidia(
+                        imagem, acoes.midias, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(Raios.pequeno)), 400,
+                        filtro = saturacao(0.88f),
+                    )
+                }
+                texto(Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                texto(Modifier.weight(1f))
+                if (imagem != null) {
+                    ImagemMidia(imagem, acoes.midias, Modifier.size(84.dp).clip(RoundedCornerShape(Raios.pequeno)), 300, filtro = saturacao(0.88f))
+                }
+            }
+        }
+    }
+}
+
+// ─── Verbete (entrada.tmpl e lista.tmpl) ───────────────────────────────────────
+
+/**
+ * Verbete inteiro (.dict-entry): cabeçalho, acepções e relações.
+ * @param mostrarCategoria pílula da categoria na fileira (lista.tmpl em A–Z e em Salvos)
+ * @param abrirRelacao termo relacionado tocado (id da entrada)
+ */
+@Composable
+fun Verbete(
+    e: Entrada, lugar: LugarVerbete, detalhes: Boolean, mostrarCategoria: Boolean, acoes: AcoesMidia,
+    navegar: (Tela) -> Unit, abrirRelacao: (String) -> Unit, modifier: Modifier = Modifier,
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        // Na lista, o marcador de salvar fica no canto: o cabeçalho não passa por baixo dele
+        CabecalhoVerbete(e, lugar, detalhes, mostrarCategoria, acoes, if (lugar == LugarVerbete.LISTA) 52.dp else 0.dp)
+        e.acepcoes.forEachIndexed { i, a ->
+            Sentido(a, if (e.acepcoes.size > 1) "${i + 1}." else "", acoes, navegar, chave = "${e.chave}#$i")
+        }
+        if (e.relacoes.isNotEmpty()) Relacoes(e.relacoes, abrirRelacao)
+    }
+}
+
+/** .dict-header: tradução em destaque (português), termo com as variantes, pílulas e descrição. */
+@Composable
+private fun CabecalhoVerbete(
+    e: Entrada, lugar: LugarVerbete, detalhes: Boolean, mostrarCategoria: Boolean, acoes: AcoesMidia, recuo: androidx.compose.ui.unit.Dp,
+) {
+    val p = LocalPaleta.current
+    // Headword 28 no verbete aberto e 24 na lista (celular); no modo português desce para 21, peso 600
+    val (tamanho, peso, cor) = when {
+        e.modoPortugues -> Triple(21.sp, FontWeight.SemiBold, p.texto)
+        lugar == LugarVerbete.ABERTO -> Triple(28.sp, FontWeight.Bold, p.primaria)
+        else -> Triple(24.sp, FontWeight.Bold, p.primaria)
+    }
+    val partes = e.partesTermo
+    // Pronúncias além de uma por parte do termo vão para a fileira de pílulas (AUDIOS_ADICIONAIS)
+    val adicionais = e.pronuncias.drop(partes.size).filter { acoes.midias.existe(it.arquivo) }
+    val categoria = mostrarCategoria && e.trilhaCategoria.isNotBlank()
+    val classe = detalhes && e.classe.isNotBlank()
+    val ipas = if (detalhes) listOf(e.fonemica, e.fonetica).filter { it.isNotBlank() } else emptyList()
+    Column(Modifier.padding(bottom = 10.dp)) {
+        Column(Modifier.padding(end = recuo), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (e.modoPortugues) {
+                Text(
+                    textoFormatado(e.destaque), color = p.primaria, fontSize = 28.sp, fontWeight = FontWeight.Bold, lineHeight = 1.2.em,
+                    modifier = Modifier.semantics { heading() },
+                )
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                partes.forEachIndexed { i, parte ->
+                    // .dict-termo-parte: o "~" abre a variante e desce junto com ela ao quebrar a linha
+                    Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (i > 0) Text("~", color = cor, fontSize = tamanho, fontWeight = peso, fontFamily = FonteVernaculo, modifier = Modifier.alpha(0.5f))
+                        Text(
+                            parte, color = cor, fontSize = tamanho, fontWeight = peso, fontFamily = FonteVernaculo, lineHeight = 1.25.em,
+                            modifier = if (e.modoPortugues) Modifier else Modifier.semantics { heading() },
+                        )
+                        e.pronuncias.getOrNull(i)?.takeIf { acoes.midias.existe(it.arquivo) }?.let {
+                            BotaoMidia(it.arquivo, it.video, acoes, "pronúncia de $parte")
+                        }
+                    }
+                }
+            }
+            if (categoria || classe || adicionais.isNotEmpty() || ipas.isNotEmpty()) {
+                FlowRow(
+                    Modifier.padding(top = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val centro = Modifier.align(Alignment.CenterVertically)
+                    if (categoria) Etiqueta(e.trilhaCategoria, centro, borda = true)
+                    if (classe) Etiqueta(e.classe, centro)
+                    adicionais.forEach { Box(centro) { BotaoMidia(it.arquivo, it.video, acoes, "variação", pequeno = true) } }
+                    ipas.forEach { Box(centro) { ChipIpa(it) } }
+                }
+            }
+        }
+        if (e.descricao.isNotBlank()) {
+            Text(
+                textoFormatado(e.descricao), color = p.textoSecundario, fontSize = 16.sp, lineHeight = 1.5.em,
+                modifier = Modifier.padding(top = 12.dp),
+            )
+        }
+    }
+}
+
+/** Transcrição (.dict-audio-chip com .dict-chip-ipa): pílula de 15 px na fonte da língua. */
+@Composable
+private fun ChipIpa(ipa: String) {
+    val p = LocalPaleta.current
+    val forma = RoundedCornerShape(50)
+    Text(
+        ipa, color = p.textoSecundario, fontSize = 15.sp, fontFamily = FonteVernaculo, lineHeight = 1.2.em,
+        modifier = Modifier.clip(forma).background(p.superficie2).border(1.dp, p.borda, forma).padding(horizontal = 10.dp, vertical = 3.dp),
+    )
+}
+
+/** Acepção (.dict-sense-card): número, tradução e definição, exemplos, mídias, notas e textos. */
+@Composable
+private fun Sentido(a: Acepcao, numero: String, acoes: AcoesMidia, navegar: (Tela) -> Unit, chave: String) {
+    val p = LocalPaleta.current
+    Column {
+        if (numero.isNotEmpty() || a.traducao.isNotBlank() || a.descricao.isNotBlank()) {
+            FlowRow(
+                Modifier.padding(bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                if (numero.isNotEmpty()) Text(numero, color = p.acentoForte, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                if (a.traducao.isNotBlank()) Text(textoFormatado(a.traducao), color = p.texto, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                if (a.descricao.isNotBlank()) {
+                    Text(textoFormatado(a.descricao), color = p.textoSecundario, fontSize = 16.sp, modifier = Modifier.align(Alignment.Bottom))
+                }
+            }
+        }
+        if (a.exemplos.isNotEmpty()) {
+            Column(Modifier.fillMaxWidth().drawBehind { drawLine(p.borda, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }) {
+                a.exemplos.forEachIndexed { i, ex ->
+                    Column(
+                        Modifier.fillMaxWidth().then(
+                            if (i < a.exemplos.lastIndex) Modifier.drawBehind {
+                                drawLine(p.borda, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
+                            } else Modifier,
+                        ).padding(vertical = 12.dp),
+                    ) {
+                        val audios = ex.audios.filter { acoes.midias.existe(it) }
+                        FlowRow(
+                            Modifier.padding(bottom = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            if (ex.texto.isNotBlank()) {
+                                Text(
+                                    textoFormatado(ex.texto), color = p.primaria, fontSize = 16.sp, fontFamily = FonteVernaculo,
+                                    modifier = Modifier.align(Alignment.CenterVertically),
+                                )
+                            }
+                            audios.forEach { Box(Modifier.align(Alignment.CenterVertically)) { BotaoMidia(it, false, acoes, "exemplo", pequeno = true) } }
+                        }
+                        if (ex.traducao.isNotBlank()) Text(textoFormatado(ex.traducao), color = p.textoSecundario, fontSize = 16.sp)
+                    }
+                }
+            }
+        }
+        val imagens = a.imagens.filter { acoes.midias.existe(it.arquivo) }
+        if (imagens.isNotEmpty()) {
+            Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                imagens.forEach { img ->
+                    MolduraMidia(Modifier.tocavel(0.99f, descricao = img.legenda.ifBlank { "Ampliar imagem" }) { navegar(Tela.Foto(img.arquivo, img.legenda)) }) {
+                        Box(Modifier.padding(10.dp)) { ImagemNatural(img.arquivo, acoes.midias, img.legenda) }
+                        if (img.legenda.isNotBlank()) {
+                            Text(
+                                textoFormatado(img.legenda), color = p.textoSecundario, fontSize = 14.sp, textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 12.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        val videos = a.videos.filter { acoes.midias.existe(it) }
+        if (videos.isNotEmpty()) {
+            Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                videos.forEach { v -> MolduraMidia { Box(Modifier.padding(10.dp)) { VideoEmbutido(v, acoes) } } }
+            }
+        }
+        // Notas (.dict-extra)
+        if (a.extras.isNotEmpty()) {
+            Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                a.extras.forEach {
+                    Text(
+                        textoFormatado(it), color = p.acentoForte, fontSize = 14.sp,
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Raios.pequeno)).background(p.acentoClaro)
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                    )
+                }
+            }
+        }
+        a.textos.forEachIndexed { i, t -> CartaoTexto(t, acoes, "$chave/t$i") }
+    }
+}
+
+/**
+ * Texto estruturado (.dict-text-card): título com o botão que lê o texto inteiro, tradução não
+ * literal e as frases; a frase tocada (ou lida) fica destacada.
+ */
+@Composable
+private fun CartaoTexto(t: Texto, acoes: AcoesMidia, chave: String) {
+    val p = LocalPaleta.current
+    val lendo = acoes.leitura.value == chave
+    Column(
+        Modifier.padding(top = 14.dp).fillMaxWidth().clip(RoundedCornerShape(Raios.normal)).background(p.superficie)
+            .border(1.dp, p.borda, RoundedCornerShape(Raios.normal)).padding(14.dp),
+    ) {
+        Row(Modifier.padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(textoFormatado(t.titulo.ifBlank { "Texto" }), color = p.texto, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false))
+            // Só as frases com áudio entram na leitura em sequência
+            val comAudio = t.frases.mapIndexedNotNull { i, f -> if (f.audio.isNotBlank() && acoes.midias.existe(f.audio)) ("$chave/f$i" as Any) to f.audio else null }
+            Box(
+                Modifier.size(28.dp).clip(CircleShape).background(if (lendo) p.acento else p.primariaClara)
+                    .border(1.dp, if (lendo) Color.Transparent else p.borda, CircleShape)
+                    .tocavel(0.92f, descricao = if (lendo) "Parar texto" else "Tocar texto") { acoes.lerTexto(chave, comAudio) },
+                contentAlignment = Alignment.Center,
+            ) { Icone(if (lendo) Icones.Pausa else Icones.Som, if (lendo) p.acentoContraste else p.primaria, 15.dp) }
+        }
+        if (t.naoLiteral.isNotBlank()) {
+            Text(
+                textoFormatado(t.naoLiteral), color = p.textoSecundario, fontSize = 16.sp, fontStyle = FontStyle.Italic,
+                modifier = Modifier.padding(bottom = 14.dp),
+            )
+        }
+        t.frases.forEachIndexed { i, f -> LinhaFrase(f, "$chave/f$i", acoes) }
+    }
+}
+
+/** Frase (.dict-text-phrase); ativa: tinta clara, borda e faixa de 4 px na cor primária. */
+@Composable
+private fun LinhaFrase(f: Frase, chave: String, acoes: AcoesMidia) {
+    val p = LocalPaleta.current
+    val ativa = acoes.fraseAtiva.value == chave
+    val forma = RoundedCornerShape(Raios.pequeno)
+    val trazer = remember { BringIntoViewRequester() }
+    // Na leitura do texto inteiro, a frase que toca entra na tela (scrollIntoView 'nearest')
+    LaunchedEffect(ativa) { if (ativa && acoes.leitura.value != null) trazer.bringIntoView() }
+    val temAudio = f.audio.isNotBlank() && acoes.midias.existe(f.audio)
+    Column(
+        Modifier.padding(bottom = 8.dp).fillMaxWidth().bringIntoViewRequester(trazer).clip(forma)
+            .background(if (ativa) p.primariaClara else p.superficie2)
+            .border(1.dp, if (ativa) p.primaria else Color.Transparent, forma)
+            .drawBehind { if (ativa) drawRect(p.primaria, size = size.copy(width = 4.dp.toPx())) }
+            .tocavel(0.99f, descricao = if (temAudio) "Ouvir frase: ${f.original}" else null) { acoes.tocarFrase(chave, f.audio) }
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                textoFormatado(f.original), color = p.primaria, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                fontFamily = FonteVernaculo, modifier = Modifier.weight(1f, fill = false),
+            )
+            if (temAudio) {
+                val tocando = acoes.audio.tocando.value == f.audio && ativa
+                Box(
+                    Modifier.size(28.dp).clip(CircleShape).background(if (tocando) p.acento else p.primariaClara)
+                        .border(1.dp, if (tocando) Color.Transparent else p.borda, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) { Icone(if (tocando) Icones.Pausa else Icones.Som, if (tocando) p.acentoContraste else p.primaria, 15.dp) }
+            }
+        }
+        if (f.traducao.isNotBlank()) Text(textoFormatado(f.traducao), color = p.textoSecundario, fontSize = 14.sp)
+    }
+}
+
+/**
+ * Relações (.dict-relacoes): "Rótulo: termo, termo" por tipo; o termo com entrada de destino
+ * leva ao verbete dele.
+ */
+@Composable
+private fun Relacoes(grupos: List<GrupoRelacao>, abrir: (String) -> Unit) {
+    val p = LocalPaleta.current
+    Column(
+        Modifier.padding(top = 14.dp).fillMaxWidth()
+            .drawBehind { drawLine(p.borda, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }
+            .padding(top = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        val estiloLink = TextLinkStyles(SpanStyle(color = p.primaria, fontWeight = FontWeight.Medium, fontFamily = FonteVernaculo))
+        grupos.forEach { g ->
+            Text(
+                buildAnnotatedString {
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(g.rotulo + ":") }
+                    append(" ")
+                    g.itens.forEachIndexed { i, item ->
+                        if (item.id.isNotBlank()) {
+                            withLink(LinkAnnotation.Clickable("rel:${item.id}:$i", estiloLink) { abrir(item.id) }) { append(item.termo) }
+                        } else {
+                            withStyle(SpanStyle(color = p.primaria, fontWeight = FontWeight.Medium, fontFamily = FonteVernaculo)) { append(item.termo) }
+                        }
+                        if (i < g.itens.lastIndex) append(", ")
+                    }
+                },
+                color = p.textoSecundario, fontSize = 14.sp,
+            )
+        }
+    }
+}
