@@ -746,7 +746,7 @@ private fun AvisoFiltro(nome: String, limpar: () -> Unit) {
     val forma = RoundedCornerShape(Raios.normal)
     Row(
         Modifier.fillMaxWidth().padding(bottom = 20.dp).clip(forma).background(p.primariaClara).border(1.dp, p.borda, forma)
-            .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)
+            .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

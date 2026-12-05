@@ -37,7 +37,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetState
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -246,10 +245,10 @@ fun Folha(
     descricaoFechar: String = "Fechar",
     fundo: Color = LocalPaleta.current.superficie,
     alturaMaxima: Float = 0.92f,
-    estado: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     conteudo: @Composable ColumnScope.(fecharAnimado: (() -> Unit) -> Unit) -> Unit,
 ) {
     val p = LocalPaleta.current
+    val estado = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val escopo = rememberCoroutineScope()
     val fecharAnimado: (() -> Unit) -> Unit = { depois -> escopo.launch { estado.hide() }.invokeOnCompletion { fechar(); depois() } }
     val altura = (LocalConfiguration.current.screenHeightDp * alturaMaxima).dp
