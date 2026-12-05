@@ -39,7 +39,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** Preferências do usuário: tema, entradas salvas e se o aviso de mídias offline já apareceu. */
+/** Preferências do usuário: tema, exibição, entradas salvas e avisos já vistos. */
 class Preferencias(context: Context) {
     private val sp = context.getSharedPreferences("csv2dmli", Context.MODE_PRIVATE)
 
@@ -61,10 +61,23 @@ class Preferencias(context: Context) {
         get() = sp.getBoolean("detalhes", false)
         set(v) = sp.edit().putBoolean("detalhes", v).apply()
 
-    /** "Ordenar por tradução": dicionário invertido. */
+    /** "Ordenar pelo português": um card por tradução, em ordem alfabética do português. */
     var ordenarTraducao: Boolean
         get() = sp.getBoolean("ordenar_traducao", false)
         set(v) = sp.edit().putBoolean("ordenar_traducao", v).apply()
+
+    /** "Organizar de A a Z": títulos por letra em vez de por categoria. */
+    var organizarAZ: Boolean
+        get() = sp.getBoolean("organizar_az", false)
+        set(v) = sp.edit().putBoolean("organizar_az", v).apply()
+
+    /**
+     * Marca do conteúdo da janela de informações já vista: ela abre sozinha só na primeira visita
+     * ou quando o texto muda (chave csv2dmli_info_vista do HTML).
+     */
+    var infoVista: String
+        get() = sp.getString("info_vista", "") ?: ""
+        set(v) = sp.edit().putString("info_vista", v).apply()
 
     // Acessibilidade (painel do HTML: csv2dmli_acessibilidade)
     var escalaTexto: Float

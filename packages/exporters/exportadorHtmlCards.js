@@ -178,19 +178,27 @@ class ExportadorHtmlCards extends ExportadorBase {
     async exportarArquivosApp(opcoes = {}) {
         if (!this.db.bancoDados) throw new Error(_t('Banco de dados não gerado'));
         const { montarDadosApp, montarConfigApp } = await import('./dadosApp.js');
-        let entradas;
+        let entradas, midias;
         try {
             entradas = await this.gerarScriptsDados(false, null, { comoDados: true });
+            midias = this.midiasGeradas || {};
         } finally {
             this.midiasGeradas = null;
             this.imagensAusentes = null;
         }
         const te = new TextEncoder();
+        const meta = opcoes.metadados || {};
         return new Map([
-            ['dados.json', te.encode(JSON.stringify(montarDadosApp(entradas)))],
+            ['dados.json', te.encode(JSON.stringify(montarDadosApp(entradas, { midias })))],
             ['config.json', te.encode(JSON.stringify(montarConfigApp({
-                ...opcoes.metadados,
+                ...meta,
+                // Licença: mesma origem que a janela "Licença" do HTML (gerarHtml)
+                licencaModo: meta.licencaModo || (this.gerenciador && this.gerenciador.licencaModo) || '',
+                licencaTexto: meta.licencaTexto || (this.gerenciador && this.gerenciador.licencaTexto) || '',
+                licencaUrl: meta.licencaUrl || (this.gerenciador && this.gerenciador.licencaUrl) || '',
                 ordemCategorias: this.db.obterOrdemDicionario().categorias,
+                ordemLetras: typeof this.db.obterEntradasAlfabeticas === 'function'
+                    ? this.db.obterEntradasAlfabeticas().ordemLetras || [] : [],
             })))],
         ]);
     }
