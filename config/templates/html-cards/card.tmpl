@@ -36,7 +36,9 @@
     </div>
     <div class="card-traducao">{{ INDEX }}</div>
     {{/NAO_MODO_PORTUGUES}}
-    {{#CLASSE}}<div class="card-rodape"><span class="tag">{{ CLASSE }}</span></div>{{/CLASSE}}
+    <!-- Rodapé = classe gramatical, controlada pelo botão "Detalhes".
+         A transcrição fica só na lista e no verbete aberto, para não pesar o card. -->
+    {{#CLASSE}}<div class="card-rodape"><span class="tag classe-gramatical">{{ CLASSE }}</span></div>{{/CLASSE}}
 </div>
 {{#PRIMEIRA_IMAGEM}}
 <div class="card-media"><img src="{{ PRIMEIRA_IMAGEM }}" alt="Imagem ilustrativa de {{ TERMO }}" loading="lazy"></div>

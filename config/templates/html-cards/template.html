@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" content="#f5ead8">
+    <meta name="theme-color" content="#5c6b41">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title>{{ metadados.html }}</title>
     <!-- Sem CDN: apenas fontes do sistema, tudo funciona offline (APK) -->
@@ -224,6 +224,24 @@
             color: var(--cor-texto-secundario);
         }
         @media (hover: hover) and (pointer: fine) { .btn-icone:hover { background: var(--cor-superficie-2); color: var(--cor-texto); } }
+
+        /* Toque: sem o destaque nativo (tap-highlight desligado no body), cada controle
+           precisa do próprio retorno ao pressionar, senão o toque parece não ter pegado */
+        .btn-limpar { transition: var(--transicao); }
+        .btn-icone:active, .btn-topo-icone:active, .btn-limpar:active, .lightbox-fechar:active,
+        .modal-nav-btn:active, .modal-fechar:active, .modal-bookmark-btn:active,
+        .modal-audio-btn:active, .item-bookmark-btn:active { transform: scale(0.94); }
+        .btn-contorno:active, .btn-suave:active, .chip-topo:active,
+        .seg-opt:active, .seg-colunas button:active { transform: scale(0.97); }
+
+        /* Controles não selecionam o próprio rótulo no toque longo; verbetes seguem copiáveis */
+        button, [role="button"], .chip-topo, .tabbar-btn, .seg-opt {
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-touch-callout: none;
+        }
+        /* Sem espera de toque duplo (zoom): o clique dispara na hora. Pinça continua funcionando */
+        button, a, [role="button"], .card { touch-action: manipulation; }
         .icone { width: 22px; height: 22px; flex-shrink: 0; fill: currentColor; display: block; }
         /* Ícones de traço: o traço encolhe com o ícone, então os tamanhos menores
            engrossam a linha para manter ~1px na tela (22px = traço 1) */
@@ -267,6 +285,9 @@
             outline: none;
         }
         .campo-busca input::placeholder { color: var(--cor-texto-secundario); opacity: 0.8; }
+        /* O "X" nativo do type="search" (Chromium/Safari) duplicaria o .btn-limpar */
+        .campo-busca input::-webkit-search-cancel-button,
+        .campo-busca input::-webkit-search-decoration { -webkit-appearance: none; appearance: none; display: none; }
         .btn-limpar {
             border: none;
             background: transparent;
@@ -489,14 +510,6 @@
         .painel-a11y .alca { display: none; }
         .a11y-grupo { display: flex; flex-direction: column; gap: 10px; }
         .a11y-tamanhos .seg-opt { font-weight: 700; line-height: 1; }
-        .a11y-previa {
-            border: 1px dashed var(--cor-borda-forte);
-            border-radius: var(--raio-sm);
-            padding: 10px 14px;
-            display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px;
-        }
-        .a11y-previa strong { font-size: 1.125rem; color: var(--cor-primaria); }
-        .a11y-previa span { color: var(--cor-texto-secundario); }
         .a11y-switches { display: flex; flex-direction: column; }
         .linha-switch {
             display: flex; align-items: center; gap: 14px;
@@ -1083,6 +1096,8 @@
         .dict-termo-sep { opacity: 0.5; }
         .dict-descricao-entrada { margin-top: 12px; font-size: 1rem; color: var(--cor-texto-secundario); line-height: 1.5; }
         .dict-variations-tray { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        /* Respiro entre o termo e as pílulas (8px do gap do container + 6px = 14px) */
+        .dict-headword-container > .dict-variations-tray { margin-top: 6px; }
         /* Modo "Ordenar pelo português": a tradução vira o título e o termo desce um degrau
            (28 → 21), mais leve, para as duas linhas não competirem */
         .dict-traducao-topo { font-size: 1.75rem; font-weight: 700; line-height: 1.2; color: var(--cor-primaria); }
@@ -1094,16 +1109,19 @@
             gap: 6px;
             background: var(--cor-superficie-2);
             border: 1px solid var(--cor-borda);
-            padding: 5px 12px;
+            padding: 3px 10px; /* mesma altura da .tag da classe gramatical, ao lado */
             border-radius: var(--raio-pilula);
             font-size: 0.875rem;
+            line-height: 1.2;
             color: var(--cor-texto-secundario);
         }
-        .dict-audio-chip svg { width: 16px; height: 16px; fill: var(--cor-primaria); }
-        .dict-chip-ipa { font-size: 1.125rem; }
+        /* 15px: abaixo do termo, mas sem embolar os diacríticos do IPA */
+        .dict-chip-ipa { font-size: 0.9375rem; }
 
         .dict-sense-header { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
         .dict-sense-number { font-size: 1.125rem; font-weight: 700; color: var(--cor-acento-forte); }
+        /* Significado único: sem número, o span vazio ainda somaria o gap antes da tradução */
+        .dict-sense-number:empty { display: none; }
         .dict-sense-translation { font-size: 1.125rem; font-weight: 700; }
         .dict-sense-definition { font-size: 1rem; color: var(--cor-texto-secundario); }
 
@@ -1317,13 +1335,17 @@
             opacity: 0;
             visibility: hidden;
             transition: opacity 0.2s ease, visibility 0.2s ease;
-            padding: 20px;
+            /* Tela cheia (app/notch): a imagem não invade as barras do sistema */
+            padding: calc(20px + env(safe-area-inset-top, 0px)) calc(20px + env(safe-area-inset-right, 0px))
+                     calc(20px + env(safe-area-inset-bottom, 0px)) calc(20px + env(safe-area-inset-left, 0px));
         }
         .lightbox-overlay.ativo { opacity: 1; visibility: visible; }
         .lightbox-img { max-width: 100%; max-height: 88vh; max-height: 88dvh; object-fit: contain; border-radius: var(--raio); }
         .lightbox-fechar {
             position: absolute;
-            top: 16px; right: 18px;
+            /* Abaixo da barra de status em tela cheia (no desktop as margens seguras valem 0) */
+            top: calc(16px + env(safe-area-inset-top, 0px));
+            right: calc(18px + env(safe-area-inset-right, 0px));
             background: rgba(255, 255, 255, 0.14);
             border: none;
             color: #fff;
@@ -1448,11 +1470,12 @@
             align-items: center;
             justify-content: center;
         }
-        .sem-resultados .simbolo svg { width: 30px; height: 30px; fill: currentColor; }
+        .sem-resultados .simbolo .icone { width: 30px; height: 30px; --icone-traco: 1.1; }
 
         .toast-container {
             position: fixed;
-            bottom: 24px;
+            /* Acima da barra de navegação do sistema (gestos ou botões) em tela cheia */
+            bottom: calc(24px + env(safe-area-inset-bottom, 0px));
             left: 50%;
             transform: translateX(-50%);
             z-index: 3000;
@@ -1627,7 +1650,11 @@
 
         /* Visão simplificada (padrão) */
         body:not(.modo-completo) .classe-gramatical,
-        body:not(.modo-completo) .transcricao-fonetica { display: none !important; }
+        body:not(.modo-completo) .transcricao-fonetica,
+        body:not(.modo-completo) .card-rodape { display: none !important; }
+        /* Fileira de pílulas só com classe/transcrição: sem "Detalhes" ela ficaria vazia
+           e o gap + margin deixariam um vão abaixo do termo. Com categoria ou áudio extra, fica. */
+        body:not(.modo-completo) .dict-variations-tray:not(:has(> :not(.classe-gramatical, .transcricao-fonetica))) { display: none; }
 
         /* =====================================================================
            DESKTOP
@@ -1683,6 +1710,18 @@
             /* Rolando para baixo: a barra sai da tela (vem depois do compacto, que sempre o acompanha) */
             .topo-mobile.oculto { transform: translateY(-100%); box-shadow: none; }
             html.a11y-barra-fixa .topo-mobile.oculto { transform: translateY(var(--topo-recolhe)); }
+            /* Faixa da barra de status (app em tela cheia, notch): com a barra superior escondida,
+               o conteúdo rolaria visível atrás da hora e da bateria. Fica sob a barra superior
+               (z 1200) e sobre os títulos fixados (z 10), com a cor deles: um bloco contínuo. */
+            body::before {
+                content: '';
+                position: fixed;
+                top: 0; left: 0; right: 0;
+                height: env(safe-area-inset-top, 0px);
+                background: var(--cor-fundo);
+                z-index: 1190;
+                pointer-events: none;
+            }
 
             .topo-mobile-marca { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; }
             .topo-mobile-marca .dicionario-logo { font-size: 1.6rem; }
@@ -1779,10 +1818,6 @@
                 position: sticky;
                 top: 0;
             }
-            /* Modais globais: título à esquerda, fechar à direita */
-            .modal-header-titulo { order: 2; }
-            .modal-fechar { order: 3; }
-
             /* Card aberto, topo: [pílula à esquerda] ... [fechar] */
             #modal-detalhes .modal-header-titulo { flex-wrap: nowrap; }
             #modal-detalhes #modal-titulo { display: flex; min-width: 0; max-width: 100%; }
@@ -1805,6 +1840,8 @@
             .modal-body { padding: 16px 16px calc(24px + env(safe-area-inset-bottom)); }
 
             #btn-topo { bottom: calc(var(--tabbar-h) + 22px + env(safe-area-inset-bottom)); right: 16px; }
+            /* Toast acima da barra de abas e da barra de navegação do Android */
+            .toast-container { bottom: calc(var(--tabbar-h) + 16px + env(safe-area-inset-bottom, 0px)); }
 
             .tabbar {
                 display: flex;
@@ -2093,9 +2130,6 @@
     <div class="modal-overlay" id="modal-detalhes" role="dialog" aria-modal="true" aria-labelledby="modal-titulo">
         <div class="modal-conteudo">
             <div class="modal-header">
-                <button class="modal-fechar" id="modal-fechar" aria-label="Fechar">
-                    <svg class="icone"><use href="#ic-fechar"></use></svg>
-                </button>
                 <div class="modal-header-titulo">
                     <h2 id="modal-titulo"></h2>
                     <button class="modal-audio-btn" id="modal-audio-btn" style="display: none;" title="Ouvir pronúncia" aria-label="Ouvir pronúncia">
@@ -2110,6 +2144,9 @@
                     <button class="modal-nav-btn" id="modal-anterior" title="Anterior" aria-label="Item anterior"><svg class="icone"><use href="#ic-seta-esquerda"></use></svg></button>
                     <button class="modal-nav-btn" id="modal-proximo" title="Próximo" aria-label="Próximo item"><svg class="icone"><use href="#ic-seta-direita"></use></svg></button>
                 </div>
+                <button class="modal-fechar" id="modal-fechar" aria-label="Fechar">
+                    <svg class="icone"><use href="#ic-fechar"></use></svg>
+                </button>
             </div>
             <div class="modal-body" id="modal-body"></div>
             <!-- No mobile, o JS move o .modal-nav para cá (setas na parte inferior do card) -->
@@ -2185,10 +2222,10 @@
     <div class="modal-overlay" id="modal-info" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-info">
         <div class="modal-conteudo">
             <div class="modal-header">
+                <div class="modal-header-titulo"><h2 id="titulo-modal-info">Informações e introdução</h2></div>
                 <button class="modal-fechar" onclick="fecharModalGlobal('modal-info')" aria-label="Fechar">
                     <svg class="icone"><use href="#ic-fechar"></use></svg>
                 </button>
-                <div class="modal-header-titulo"><h2 id="titulo-modal-info">Informações e introdução</h2></div>
             </div>
             <div class="modal-body modal-texto">
                 <p><strong>{{ metadados.html }}</strong></p>
@@ -2203,10 +2240,10 @@
     <div class="modal-overlay" id="modal-citar" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-citar">
         <div class="modal-conteudo">
             <div class="modal-header">
+                <div class="modal-header-titulo"><h2 id="titulo-modal-citar">Como citar</h2></div>
                 <button class="modal-fechar" onclick="fecharModalGlobal('modal-citar')" aria-label="Fechar">
                     <svg class="icone"><use href="#ic-fechar"></use></svg>
                 </button>
-                <div class="modal-header-titulo"><h2 id="titulo-modal-citar">Como citar</h2></div>
             </div>
             <div class="modal-body modal-texto">
                 <p>Para referenciar este dicionário em trabalhos acadêmicos, utilize o seguinte formato:</p>
@@ -2220,10 +2257,10 @@
     <div class="modal-overlay" id="modal-referencias" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-referencias">
         <div class="modal-conteudo">
             <div class="modal-header">
+                <div class="modal-header-titulo"><h2 id="titulo-modal-referencias">Referências</h2></div>
                 <button class="modal-fechar" onclick="fecharModalGlobal('modal-referencias')" aria-label="Fechar">
                     <svg class="icone"><use href="#ic-fechar"></use></svg>
                 </button>
-                <div class="modal-header-titulo"><h2 id="titulo-modal-referencias">Referências</h2></div>
             </div>
             <div class="modal-body modal-texto" id="modal-referencias-corpo">
                 {{ textos.referencias_html | safe }}
@@ -2234,10 +2271,10 @@
     <div class="modal-overlay" id="modal-licenca" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-licenca">
         <div class="modal-conteudo">
             <div class="modal-header">
+                <div class="modal-header-titulo"><h2 id="titulo-modal-licenca">Licença</h2></div>
                 <button class="modal-fechar" onclick="fecharModalGlobal('modal-licenca')" aria-label="Fechar">
                     <svg class="icone"><use href="#ic-fechar"></use></svg>
                 </button>
-                <div class="modal-header-titulo"><h2 id="titulo-modal-licenca">Licença</h2></div>
             </div>
             <div class="modal-body modal-texto" id="modal-licenca-corpo">
                 {{ textos.licenca_html | safe }}
@@ -2263,9 +2300,6 @@
                     <button type="button" class="seg-opt" data-a11y-escala="1" onclick="definirEscalaTexto(1)" aria-label="Texto padrão (100%)" aria-pressed="true" style="font-size: 1.05rem;">A</button>
                     <button type="button" class="seg-opt" data-a11y-escala="1.15" onclick="definirEscalaTexto(1.15)" aria-label="Texto grande (115%)" aria-pressed="false" style="font-size: 1.3rem;">A</button>
                     <button type="button" class="seg-opt" data-a11y-escala="1.3" onclick="definirEscalaTexto(1.3)" aria-label="Texto muito grande (130%)" aria-pressed="false" style="font-size: 1.55rem;">A</button>
-                </div>
-                <div class="a11y-previa" aria-hidden="true">
-                    <strong>Pré-visualização</strong><span>assim fica o texto dos verbetes</span>
                 </div>
             </div>
 
@@ -2463,7 +2497,8 @@
                     if (nav.parentElement !== rodape) rodape.appendChild(nav);
                 } else {
                     if (salvar.parentElement !== tituloWrap) tituloWrap.appendChild(salvar);
-                    if (nav.parentElement !== header) header.appendChild(nav);
+                    // Volta para antes do "fechar", que fica sempre na ponta direita
+                    if (nav.parentElement !== header) header.insertBefore(nav, modalFechar);
                 }
             };
             aplicar();
@@ -2779,6 +2814,113 @@
             else valor = 'var(--topo-mobile-h)';
             raiz.style.setProperty('--cat-fixo-top', valor);
         }
+
+        // ==============================================
+        // BARRAS DO SISTEMA: theme-color e, no app Android, cor dos ícones
+        // ==============================================
+        // Decide pela cor que está atrás da barra de status (e da de navegação) a partir do
+        // ESTADO da tela — janela aberta, barra superior visível ou não, tema —, sem medir
+        // layout. Roda só quando esse estado muda (MutationObserver nas classes), nunca a cada
+        // quadro de rolagem. As cores do tema são lidas uma vez por tema e guardadas.
+        // No navegador, o próprio Chrome escolhe a cor dos ícones pelo theme-color; no app
+        // (WebView em tela cheia) quem escolhe é o PonteSistema.java, avisado por aqui.
+        var BarrasSistema = (function () {
+            const raiz = document.documentElement;
+            const mqCelular = window.matchMedia('(max-width: 768px)');
+            const VEU = [20, 15, 10];         // rgba(20,15,10,α) dos fundos escurecidos atrás de modais/folhas
+            const LIGHTBOX = [12, 9, 6];      // fundo da imagem ampliada (α 0.94)
+            let cores = null, temaDasCores, ultimaChave = '', ctx = null;
+
+            // Qualquer cor CSS → [r, g, b] (o canvas normaliza hex, rgb(), hsl(), nomes...)
+            function rgb(cor, padrao) {
+                if (!ctx) ctx = document.createElement('canvas').getContext('2d');
+                if (!ctx) return [1, 3, 5].map(i => parseInt(padrao.slice(i, i + 2), 16)); // padrões são #rrggbb
+                ctx.fillStyle = padrao; ctx.fillStyle = cor || padrao; // cor inválida mantém o padrão
+                const v = String(ctx.fillStyle);
+                if (v[0] === '#') return [1, 3, 5].map(i => parseInt(v.slice(i, i + 2), 16));
+                return (v.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number);
+            }
+            function lerCores() {
+                const cs = getComputedStyle(raiz);
+                const ler = (nome, padrao) => rgb(cs.getPropertyValue(nome).trim(), padrao);
+                cores = {
+                    primaria: ler('--cor-primaria', '#5c6b41'),
+                    fundo: ler('--cor-fundo', '#f5ead8'),
+                    superficie: ler('--cor-superficie', '#ffffff'),
+                };
+                temaDasCores = raiz.getAttribute('data-tema');
+            }
+            const misturar = (base, cima, a) => base.map((c, i) => Math.round(c * (1 - a) + cima[i] * a));
+            const hex = c => '#' + c.map(v => Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0')).join('');
+            // Ícones escuros quando o preto contrasta mais que o branco (luminância WCAG > ~0,18)
+            function pedeIconesEscuros(c) {
+                const [r, g, b] = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+                return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179;
+            }
+
+            // { topo, base }: o que está atrás da barra de status e da barra de navegação
+            function estado() {
+                if (!cores || temaDasCores !== raiz.getAttribute('data-tema')) lerCores();
+                const celular = mqCelular.matches;
+                const ativo = sel => document.querySelector(sel);
+
+                if (ativo('#lightbox-overlay.ativo')) {
+                    const c = misturar(cores.fundo, LIGHTBOX, 0.94);
+                    return { topo: c, base: c };
+                }
+                const barra = document.getElementById('topo-mobile');
+                const barraEscondida = celular && barra && barra.classList.contains('oculto')
+                    && !raiz.classList.contains('a11y-barra-fixa');
+                // Página: barra superior (verde) ou, escondida, a faixa/títulos fixados (fundo).
+                // Embaixo, a barra de abas (superfície) no celular; o fundo no desktop/tablet.
+                let topo = barraEscondida ? cores.fundo : cores.primaria;
+                let base = celular ? cores.superficie : cores.fundo;
+                if (celular && ativo('#tela-categorias.ativo')) { topo = cores.fundo; base = cores.fundo; }
+
+                const modal = ativo('.modal-overlay.ativo');
+                if (modal) {
+                    const folha = modal.classList.contains('painel-a11y-overlay');
+                    if (celular && !folha) {
+                        // Verbete, Informações etc. em tela cheia: cabeçalho e rodapé na superfície
+                        topo = cores.superficie; base = cores.superficie;
+                    } else {
+                        // Folha que sobe de baixo (celular) ou janela centralizada (desktop): página escurecida
+                        topo = misturar(topo, VEU, 0.55);
+                        base = celular ? cores.superficie : misturar(base, VEU, 0.55);
+                    }
+                } else if (celular && ativo('#sheet-overlay.ativo')) {
+                    topo = misturar(topo, VEU, 0.5);
+                    base = cores.superficie;
+                }
+                return { topo, base };
+            }
+
+            function atualizar() {
+                const { topo, base } = estado();
+                const chave = hex(topo) + hex(base);
+                if (chave === ultimaChave) return; // nada mudou para as barras
+                ultimaChave = chave;
+                const meta = document.querySelector('meta[name="theme-color"]');
+                if (meta) meta.setAttribute('content', hex(topo));
+                const ponte = window.PonteSistema; // só existe no app Android (WebView)
+                if (ponte && typeof ponte.definirIconesBarras === 'function') {
+                    try { ponte.definirIconesBarras(pedeIconesEscuros(topo), pedeIconesEscuros(base)); } catch (e) {}
+                }
+            }
+
+            // Observa só os elementos cujo estado muda as barras: abrir/fechar janelas, a barra
+            // superior entrar/sair, o tema (data-tema) e a opção de barra fixa (classe do <html>)
+            const obs = new MutationObserver(atualizar);
+            [raiz, document.getElementById('topo-mobile'), document.getElementById('lightbox-overlay'),
+             document.getElementById('tela-categorias'), document.getElementById('sheet-overlay'),
+             ...document.querySelectorAll('.modal-overlay')]
+                .forEach(el => { if (el) obs.observe(el, { attributes: true, attributeFilter: ['class', 'data-tema'] }); });
+            if (mqCelular.addEventListener) mqCelular.addEventListener('change', atualizar);
+            else if (mqCelular.addListener) mqCelular.addListener(atualizar);
+            atualizar(); // estado inicial (o tema pode já ter sido aplicado antes deste ponto)
+
+            return { atualizar };
+        })();
 
         // Grudado de fato: preso no topo E com o conteúdo da própria seção passando por baixo.
         // Um título que só está na posição natural rente ao topo (ao chegar por uma pílula ou
@@ -3166,9 +3308,7 @@
 
         function aplicarTema(tema) {
             if (['claro', 'escuro', 'contraste'].indexOf(tema) === -1) tema = 'claro';
-            document.documentElement.setAttribute('data-tema', tema);
-            const meta = document.querySelector('meta[name="theme-color"]');
-            if (meta) meta.setAttribute('content', tema === 'contraste' ? '#000000' : (tema === 'escuro' ? '#1a1816' : '#f5ead8'));
+            document.documentElement.setAttribute('data-tema', tema); // BarrasSistema observa data-tema
             document.querySelectorAll('[data-a11y-tema]').forEach(btn => {
                 const ativo = btn.getAttribute('data-a11y-tema') === tema;
                 btn.classList.toggle('ativo', ativo);
@@ -4019,14 +4159,14 @@
             if (!itens || itens.length === 0) {
                 if (modoVisualizacao === 'salvos') {
                     gridContainer.innerHTML = `<div class="sem-resultados">
-                        <div class="simbolo"><svg viewBox="0 -960 960 960"><use href="#ic-salvo"></use></svg></div>
+                        <div class="simbolo"><svg class="icone" aria-hidden="true"><use href="#ic-salvo"></use></svg></div>
                         <h3>Nenhum item salvo ainda</h3>
                         <p>Toque no marcador de um verbete para guardá-lo aqui.</p>
                     </div>`;
                     return;
                 }
                 gridContainer.innerHTML = `<div class="sem-resultados">
-                    <div class="simbolo"><svg viewBox="0 -960 960 960"><use href="#ic-busca"></use></svg></div>
+                    <div class="simbolo"><svg class="icone" aria-hidden="true"><use href="#ic-busca"></use></svg></div>
                     <h3>Nenhum item encontrado</h3>
                     <p>Tente ajustar os filtros ou o termo de busca.</p>
                 </div>`;

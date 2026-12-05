@@ -29,6 +29,8 @@ public class MainActivity extends Activity {
 
         ponteMidias = PonteMidias.criarSeHouverPacotes(this, webView);
         if (ponteMidias != null) webView.addJavascriptInterface(ponteMidias, "PonteMidias");
+        // Cor dos ícones da barra de status/navegação conforme a página (ver PonteSistema)
+        webView.addJavascriptInterface(new PonteSistema(this), "PonteSistema");
 
         webView.setWebViewClient(new WebViewClient());
         webView.loadUrl("file:///android_asset/index.html");
