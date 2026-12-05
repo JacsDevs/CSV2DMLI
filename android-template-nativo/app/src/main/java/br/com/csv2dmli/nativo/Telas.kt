@@ -1,133 +1,98 @@
-@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
-
 package br.com.csv2dmli.nativo
 
 import android.app.Activity
 import android.graphics.Bitmap
 import android.widget.TextView
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.graphics.luminance
-import androidx.core.view.WindowCompat
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withLink
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.text.HtmlCompat
+import androidx.core.view.WindowCompat
 import com.google.android.play.core.assetpacks.model.AssetPackStatus
+import kotlinx.coroutines.delay
 
 /** Telas do app; a pilha de navegação é uma lista (o botão voltar desempilha). */
 sealed interface Tela {
     data object Lista : Tela
-    data class Detalhe(val id: String) : Tela
+    /** Verbete aberto: [chave] da entrada (Entrada.chave; no modo português, a da cópia). */
+    data class Detalhe(val chave: String) : Tela
     data class Foto(val caminho: String, val legenda: String) : Tela
     data class Info(val secao: SecaoInfo) : Tela
+    /** Painel de mídias offline (abre por cima da tela atual). */
     data object Midias : Tela
 }
 
-/** Janelas de "Sobre" do HTML: modal-info, modal-citar e modal-referencias. */
-enum class SecaoInfo(val titulo: String) { INTRODUCAO("Informações e introdução"), CITAR("Como citar"), REFERENCIAS("Referências") }
-
-/** Ações de mídia compartilhadas pelas telas: um áudio ou um vídeo por vez. */
-class AcoesMidia(
-    val midias: MidiasOffline,
-    val audio: ReprodutorAudio,
-) {
-    /** Vídeo no player flutuante (PlayerFlutuante.kt) e a posição do botão que o abriu. */
-    val video = mutableStateOf<VideoAberto?>(null)
-    val ancora = mutableStateOf<Rect?>(null)
-    /** Última posição de cada botão de vídeo na tela (Modifier.donoDoVideo). */
-    val posicoes = HashMap<Any, Rect>()
-
-    fun tocarAudio(caminho: String) {
-        val uri = midias.uri(caminho) ?: return
-        fecharVideo()
-        audio.alternar(caminho, uri)
-    }
-
-    /** Abre o vídeo junto ao botão [dono]; tocar no mesmo botão de novo fecha. */
-    fun alternarVideo(caminho: String, dono: Any) {
-        if (video.value?.dono === dono) {
-            fecharVideo()
-            return
-        }
-        val uri = midias.uri(caminho) ?: return
-        audio.parar()
-        ancora.value = posicoes[dono]
-        video.value = VideoAberto(caminho, uri, dono)
-    }
-
-    fun fecharVideo() {
-        video.value = null
-        ancora.value = null
-    }
+/** Janelas de "Sobre" do HTML: modal-info, modal-citar, modal-referencias e modal-licenca. */
+enum class SecaoInfo(val titulo: String) {
+    INTRODUCAO("Informações e introdução"), CITAR("Como citar"), REFERENCIAS("Referências"), LICENCA("Licença"),
 }
 
 @Composable
@@ -145,7 +110,9 @@ fun App(prefs: Preferencias, midias: MidiasOffline, audio: ReprodutorAudio) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             val resultado = dicionario
             when {
-                resultado == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                resultado == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = LocalPaleta.current.primaria)
+                }
                 resultado.isFailure -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
                     Text("Não foi possível abrir os dados do dicionário.\n${resultado.exceptionOrNull()?.message ?: ""}")
                 }
@@ -155,6 +122,20 @@ fun App(prefs: Preferencias, midias: MidiasOffline, audio: ReprodutorAudio) {
     }
 }
 
+/**
+ * Assinatura do conteúdo da janela de informações (título, autoria, versão, ano, licença e
+ * introdução), como abrirInformacoesNaPrimeiraVisita() do HTML.
+ */
+private fun assinaturaInfo(c: Config): String {
+    val texto = listOf(c.nome, c.autor, c.versaoApp, c.ano, c.licenca.texto, c.licenca.url, c.introducao).joinToString("\u0001")
+    var h = 5381
+    for (ch in texto) h = (h shl 5) + h + ch.code
+    return (h.toLong() and 0xffffffffL).toString(36)
+}
+
+/** Fundo claro pede ícones escuros na barra do sistema (luminância > 0,179, como estado() do HTML). */
+private fun claro(c: Color) = c.luminance() > 0.179f
+
 @Composable
 private fun Navegacao(
     dic: Dicionario,
@@ -163,14 +144,42 @@ private fun Navegacao(
     audio: ReprodutorAudio,
     a11y: Acessibilidade,
 ) {
-    // Ao abrir, a janela de informações e introdução, como no HTML (abrirModalGlobal('modal-info'))
-    val pilha = remember { mutableStateListOf(Tela.Lista, Tela.Info(SecaoInfo.INTRODUCAO)) }
-    val navegar: (Tela) -> Unit = { pilha.add(it) }
-    val voltar: () -> Unit = { if (pilha.size > 1) pilha.removeAt(pilha.lastIndex) }
+    // A janela de informações abre sozinha na primeira visita ou quando o conteúdo muda
+    val pilha = remember {
+        val assinatura = assinaturaInfo(dic.config)
+        val primeiraVez = prefs.infoVista != assinatura
+        prefs.infoVista = assinatura
+        mutableStateListOf<Tela>(Tela.Lista).apply { if (primeiraVez) add(Tela.Info(SecaoInfo.INTRODUCAO)) }
+    }
+    // Tela que acabou de sair (anima a saída) e o painel de mídias offline
+    var saindo by remember { mutableStateOf<Pair<Int, Tela>?>(null) }
+    var midiasAberto by remember { mutableStateOf(false) }
+    var introMidias by remember { mutableStateOf(false) }
     val acoes = remember { AcoesMidia(midias, audio) }
+    val navegar: (Tela) -> Unit = { tela ->
+        if (tela == Tela.Midias) {
+            midiasAberto = true
+        } else {
+            saindo = null
+            if (tela is Tela.Detalhe || tela is Tela.Info) acoes.pararTudo()
+            pilha.add(tela)
+        }
+    }
+    val voltar: () -> Unit = {
+        if (pilha.size > 1) {
+            if (pilha.last() is Tela.Detalhe) acoes.pararTudo()
+            saindo = pilha.lastIndex to pilha.removeAt(pilha.lastIndex)
+        }
+    }
     val salvos = remember { mutableStateListOf<String>().apply { addAll(prefs.salvos) } }
     val alternarSalvo: (String) -> Unit = { id ->
-        if (id in salvos) salvos.remove(id) else salvos.add(id)
+        if (id in salvos) {
+            salvos.remove(id)
+            Avisos.mostrar("Removido dos salvos")
+        } else {
+            salvos.add(id)
+            Avisos.mostrar("Salvo!")
+        }
         prefs.salvos = salvos.toSet()
     }
     val apagarSalvos: () -> Unit = {
@@ -178,187 +187,285 @@ private fun Navegacao(
         prefs.salvos = emptySet()
     }
     val estadoPrincipal = remember { EstadoPrincipal(prefs) }
+    val semAnimacao = LocalSemAnimacao.current
 
-    // Ícones da barra de status: sobre o topo na cor primária (tela principal), sobre preto
-    // (vídeo e imagem) ou sobre a superfície (demais telas)
-    val paleta = LocalPaleta.current
+    // Ícones das barras do sistema conforme o que está por baixo delas (estado() do HTML)
+    val p = LocalPaleta.current
     val view = LocalView.current
-    val telaAtual = pilha.last()
+    val topo = pilha.last()
+    val categoriasAberta = estadoPrincipal.categoriasAberta
+    val topoOculto = estadoPrincipal.oculto
     SideEffect {
         val janela = (view.context as? Activity)?.window ?: return@SideEffect
-        val claros = when (telaAtual) {
-            Tela.Lista -> paleta.primaria.luminance() > 0.5f
-            is Tela.Foto -> false
-            else -> !paleta.escuro
+        val (cima, baixo) = when (topo) {
+            is Tela.Foto -> Color.Black to Color.Black
+            is Tela.Lista -> when {
+                categoriasAberta -> p.superficie to p.fundo
+                topoOculto -> p.fundo to p.superficie
+                else -> p.primaria to p.superficie
+            }
+            else -> p.superficie to p.superficie
         }
         WindowCompat.getInsetsController(janela, view).apply {
-            isAppearanceLightStatusBars = claros
-            isAppearanceLightNavigationBars = !paleta.escuro
+            isAppearanceLightStatusBars = claro(cima)
+            isAppearanceLightNavigationBars = claro(baixo)
         }
     }
-    val snackbar = remember { SnackbarHostState() }
+    // Mensagens das mídias offline viram avisos (toast)
     val aviso by midias.aviso
     LaunchedEffect(aviso) {
-        aviso?.let { snackbar.showSnackbar(it); midias.aviso.value = null }
+        aviso?.let { Avisos.mostrar(it); midias.aviso.value = null }
     }
-
-    BackHandler(enabled = pilha.size > 1) { voltar() }
-    // Registrado depois: o voltar fecha primeiro o player de vídeo
-    BackHandler(enabled = acoes.video.value != null) { acoes.fecharVideo() }
-    val porId = remember(dic) { dic.entradas.associateBy { it.id } }
 
     Box(Modifier.fillMaxSize()) {
-        when (val tela = pilha.last()) {
-            Tela.Lista -> TelaPrincipal(dic, estadoPrincipal, acoes, salvos, alternarSalvo, apagarSalvos, navegar, a11y)
-            is Tela.Detalhe -> {
-                // Anterior/próxima percorrem a lista como está na tela (filtros, busca, ordem)
-                val sequencia = estadoPrincipal.sequencia
-                val e = sequencia.firstOrNull { it.id == tela.id } ?: porId[tela.id]
-                if (e != null) {
-                    TelaEntrada(
-                        e, sequencia, estadoPrincipal.detalhes, e.id in salvos, { alternarSalvo(e.id) }, acoes, navegar,
-                        trocar = { id -> pilha[pilha.lastIndex] = Tela.Detalhe(id) }, fechar = voltar,
-                    )
+        val coberta = topo != Tela.Lista
+        Box(Modifier.fillMaxSize().then(if (coberta) Modifier.clearAndSetSemantics {} else Modifier)) {
+            TelaPrincipal(dic, estadoPrincipal, acoes, salvos, alternarSalvo, apagarSalvos, navegar, a11y)
+        }
+        // Camadas por cima da lista: entradas e janelas sobem de baixo (400 ms, --ease-drawer);
+        // a imagem ampliada aparece por opacidade
+        val camadas = pilha.mapIndexed { i, t -> i to t }.drop(1) + listOfNotNull(saindo)
+        camadas.forEach { (i, tela) ->
+            key(i) {
+                val estaSaindo = saindo?.first == i && i >= pilha.size
+                val visivel = remember { MutableTransitionState(semAnimacao) }
+                visivel.targetState = !estaSaindo
+                val ehTopo = i == pilha.lastIndex
+                val dur = duracao(400)
+                AnimatedVisibility(
+                    visibleState = visivel,
+                    enter = when {
+                        semAnimacao -> EnterTransition.None
+                        tela is Tela.Foto -> fadeIn(tween(duracao(250)))
+                        else -> slideInVertically(tween(dur, easing = EaseDrawer)) { it }
+                    },
+                    exit = when {
+                        semAnimacao -> ExitTransition.None
+                        tela is Tela.Foto -> fadeOut(tween(duracao(250)))
+                        else -> slideOutVertically(tween(dur, easing = EaseDrawer)) { it }
+                    },
+                ) {
+                    Box(Modifier.fillMaxSize().then(if (ehTopo) Modifier else Modifier.clearAndSetSemantics {})) {
+                        ConteudoTela(
+                            tela, dic, estadoPrincipal, acoes, salvos, alternarSalvo, navegar, midias,
+                            trocar = { chave -> if (i < pilha.size) pilha[i] = Tela.Detalhe(chave) },
+                            fechar = voltar,
+                        )
+                    }
+                }
+                if (estaSaindo && visivel.isIdle && !visivel.currentState) {
+                    LaunchedEffect(Unit) { if (saindo?.first == i) saindo = null }
                 }
             }
-            is Tela.Foto -> TelaFoto(tela.caminho, tela.legenda, midias, voltar)
-            is Tela.Info -> TelaInfo(dic.config, tela.secao, voltar)
-            Tela.Midias -> TelaMidias(midias, voltar)
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).systemBarsPadding())
+        // Avisos acima da barra de abas (lista) ou do rodapé da entrada
+        val margemAvisos: Dp = when (topo) {
+            Tela.Lista -> 64.dp + 16.dp
+            is Tela.Detalhe -> 64.dp + 16.dp
+            else -> 24.dp
+        }
+        CamadaAvisos(margemAvisos, Modifier.align(Alignment.BottomCenter))
     }
+
+    // Registrados por último: o voltar fecha primeiro o player de vídeo e depois a tela de cima
+    BackHandler(enabled = pilha.size > 1) { voltar() }
+    BackHandler(enabled = acoes.video.value != null) { acoes.fecharVideo() }
 
     // Aviso de primeiro uso: uma vez, se há mídias para baixar, depois de fechar a janela de
     // informações iniciais (avisarPrimeiroUso do HTML)
-    var mostrarAviso by remember { mutableStateOf(midias.ativo && !prefs.avisoMidiasMostrado) }
-    if (mostrarAviso && pilha.last() !is Tela.Info) {
-        LaunchedEffect(Unit) { prefs.avisoMidiasMostrado = true }
-        val total = midias.pacotes.sumOf { it.tamanho }
-        AlertDialog(
-            onDismissRequest = { mostrarAviso = false },
-            title = { Text("Mídias offline") },
-            text = {
-                Text("Este dicionário tem ${MidiasOffline.formatarBytes(total)} de mídias que não vêm com a instalação. " +
-                    "Baixe agora para usar sem internet, ou depois, em Ajustes › Mídias offline.")
-            },
-            confirmButton = { Button(onClick = { mostrarAviso = false; midias.baixarTudo(); navegar(Tela.Midias) }) { Text("Baixar tudo") } },
-            dismissButton = { TextButton(onClick = { mostrarAviso = false }) { Text("Depois") } },
-        )
+    LaunchedEffect(Unit) {
+        if (!midias.ativo || prefs.avisoMidiasMostrado) return@LaunchedEffect
+        prefs.avisoMidiasMostrado = true
+        delay(800)
+        while (pilha.any { it is Tela.Info }) delay(200)
+        delay(400)
+        if (midias.pacotes.any { !midias.baixado(it.nome) }) { introMidias = true; midiasAberto = true }
     }
-
+    if (midiasAberto) {
+        FolhaMidias(midias, intro = introMidias) { midiasAberto = false; introMidias = false }
+    }
     // Pedido de download ao abrir uma mídia de pacote ainda não baixado
-    midias.pedido.value?.let { p ->
-        val faltam = midias.pacotes.filter { !midias.baixado(it.nome) }
-        AlertDialog(
-            onDismissRequest = { midias.pedido.value = null },
-            title = { Text("Mídia não baixada") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Esta mídia faz parte do pacote \"${p.rotulo}\" (${MidiasOffline.formatarBytes(p.tamanho)}), que ainda não foi baixado. Baixar agora?")
-                    if (faltam.size > 1) {
-                        FilledTonalButton(onClick = { midias.pedido.value = null; midias.baixarTudo() }, Modifier.fillMaxWidth()) {
-                            Text("Baixar todas as mídias (${MidiasOffline.formatarBytes(faltam.sumOf { it.tamanho })})")
-                        }
-                    }
-                }
-            },
-            confirmButton = { Button(onClick = { midias.pedido.value = null; midias.baixar(listOf(p.nome)) }) { Text("Baixar") } },
-            dismissButton = { TextButton(onClick = { midias.pedido.value = null }) { Text("Agora não") } },
-        )
+    midias.pedido.value?.let { pacote -> FolhaPedido(pacote, midias) { midias.pedido.value = null } }
+}
+
+@Composable
+private fun ConteudoTela(
+    tela: Tela,
+    dic: Dicionario,
+    estado: EstadoPrincipal,
+    acoes: AcoesMidia,
+    salvos: List<String>,
+    alternarSalvo: (String) -> Unit,
+    navegar: (Tela) -> Unit,
+    midias: MidiasOffline,
+    trocar: (String) -> Unit,
+    fechar: () -> Unit,
+) {
+    when (tela) {
+        is Tela.Detalhe -> {
+            // Anterior/próxima percorrem a lista como está na tela (filtros, busca, ordem)
+            val sequencia = estado.sequencia
+            val e = sequencia.firstOrNull { it.chave == tela.chave }
+                ?: dic.porId[tela.chave.substringBefore(SEPARADOR_INSTANCIA)]
+            if (e != null) {
+                TelaEntrada(e, sequencia, estado.detalhes, e.id in salvos, { alternarSalvo(e.id) }, acoes, navegar, trocar, fechar)
+            }
+        }
+        is Tela.Foto -> TelaFoto(tela.caminho, tela.legenda, midias, fechar)
+        is Tela.Info -> TelaInfo(dic.config, tela.secao, fechar) { secao -> fechar(); navegar(Tela.Info(secao)) }
+        Tela.Lista, Tela.Midias -> Unit
     }
 }
 
-// ─── Mídias ────────────────────────────────────────────────────────────────────
+// ─── Imagem ampliada ───────────────────────────────────────────────────────────
 
+/** .lightbox-overlay: imagem sobre fundo escuro, com o fechar redondo no canto. */
 @Composable
-private fun TelaFoto(caminho: String, legenda: String, midias: MidiasOffline, voltar: () -> Unit) {
+private fun TelaFoto(caminho: String, legenda: String, midias: MidiasOffline, fechar: () -> Unit) {
     val context = LocalContext.current
     val bitmap by produceState<Bitmap?>(null, caminho) {
         value = midias.uri(caminho, pedirSeFaltar = false)?.let { CarregadorImagens.carregar(context, it, 2048) }
     }
-    Box(Modifier.fillMaxSize().background(Color.Black).systemBarsPadding()) {
+    Box(Modifier.fillMaxSize().background(Color(0xF2000000)).systemBarsPadding()) {
         bitmap?.let {
-            Image(it.asImageBitmap(), legenda.ifBlank { null }, Modifier.fillMaxSize().semantics { contentDescription = legenda }, contentScale = ContentScale.Fit)
+            Image(
+                it.asImageBitmap(), null,
+                Modifier.fillMaxSize().padding(16.dp).semantics { contentDescription = legenda.ifBlank { "Imagem ampliada" } },
+                contentScale = ContentScale.Fit,
+            )
         }
-        IconButton(onClick = voltar, Modifier.align(Alignment.TopStart)) { Icon(Icons.Filled.Close, "Fechar imagem", tint = Color.White) }
+        Box(
+            Modifier.align(Alignment.TopEnd).padding(16.dp).size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.15f))
+                .tocavel(0.94f, descricao = "Fechar imagem", onClick = fechar),
+            contentAlignment = Alignment.Center,
+        ) { Icone(Icones.Fechar, Color.White, 22.dp) }
         if (legenda.isNotBlank()) {
-            Text(legenda, color = Color.White, modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp))
+            Text(
+                textoFormatado(legenda), color = Color.White, fontSize = 14.sp, textAlign = TextAlign.Center,
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(16.dp),
+            )
         }
     }
 }
 
-// ─── Informações, ajustes e mídias offline ─────────────────────────────────────
+// ─── Informações, citação, referências e licença ───────────────────────────────
 
+/** Janelas globais do HTML no celular (.modal-overlay em tela cheia com .modal-texto). */
 @Composable
-private fun TelaComVoltar(titulo: String, voltar: () -> Unit, conteudo: @Composable (PaddingValues) -> Unit) {
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(titulo) },
-                navigationIcon = { IconButton(onClick = voltar) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar") } },
-            )
-        },
-        content = conteudo,
-    )
-}
-
-@Composable
-private fun TelaInfo(c: Config, secao: SecaoInfo, fechar: () -> Unit) {
+private fun TelaInfo(c: Config, secao: SecaoInfo, fechar: () -> Unit, abrir: (SecaoInfo) -> Unit) {
     val p = LocalPaleta.current
-    Column(Modifier.fillMaxSize().background(p.fundo)) {
-        CabecalhoJanela(fechar) {
-            Text(secao.titulo, color = p.texto, fontSize = 18.4.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.2).sp)
-        }
+    Column(Modifier.fillMaxSize().background(p.superficie)) {
+        CabecalhoJanela(fechar) { TituloJanela(secao.titulo) }
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(16.dp),
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding()
+                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             when (secao) {
                 SecaoInfo.INTRODUCAO -> {
-                    Text(c.nome, color = p.texto, fontSize = 16.3.sp, fontWeight = FontWeight.Bold)
+                    Text(c.nome, color = p.texto, fontSize = 16.sp, fontWeight = FontWeight.Bold, lineHeight = 26.sp)
                     Text(buildAnnotatedString {
-                        if (c.autor.isNotBlank()) {
-                            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("Autoria e colaboração: ") }
-                            append(c.autor + "\n")
-                        }
+                        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("Autoria e colaboração: ") }
+                        append(c.autor + "\n")
                         withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("Versão: ") }
                         append(c.versaoApp + " • ")
                         withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("Ano: ") }
                         append(c.ano)
-                    }, color = p.texto, fontSize = 16.3.sp, lineHeight = 27.sp)
+                    }, color = p.texto, fontSize = 16.sp, lineHeight = 26.sp)
+                    LinhaLicenca(c.licenca) { abrir(SecaoInfo.LICENCA) }
                     if (c.introducao.isNotBlank()) TextoHtml(c.introducao)
                 }
                 SecaoInfo.CITAR -> {
-                    Text("Para referenciar este dicionário em trabalhos acadêmicos, utilize o seguinte formato:", color = p.texto, fontSize = 16.3.sp, lineHeight = 27.sp)
                     Text(
-                        c.citacao, color = p.texto, fontSize = 14.7.sp, fontFamily = FontFamily.Monospace,
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Raios.pequeno)).background(p.superficie2)
-                            .border(1.dp, p.borda, RoundedCornerShape(Raios.pequeno)).padding(16.dp),
+                        "Para referenciar este dicionário em trabalhos acadêmicos, utilize o seguinte formato:",
+                        color = p.texto, fontSize = 16.sp, lineHeight = 26.sp,
                     )
+                    Box(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(Raios.pequeno)).background(p.superficie2)
+                            .border(1.dp, p.borda, RoundedCornerShape(Raios.pequeno)).padding(16.dp),
+                    ) {
+                        if (c.citacaoHtml.isNotBlank()) {
+                            TextoHtml(c.citacaoHtml, tamanho = 14f, monoespacado = true)
+                        } else {
+                            Text(c.citacao, color = p.texto, fontSize = 14.sp, fontFamily = FontFamily.Monospace)
+                        }
+                    }
                 }
                 SecaoInfo.REFERENCIAS -> {
-                    if (c.referencias.isEmpty()) Text("Nenhuma referência informada.", color = p.textoSecundario, fontSize = 16.3.sp)
-                    c.referencias.forEach { Text(it, color = p.texto, fontSize = 16.3.sp, lineHeight = 27.sp) }
+                    if (c.referenciasHtml.isNotBlank()) {
+                        TextoHtml(c.referenciasHtml)
+                    } else {
+                        c.referencias.filter { it.isNotBlank() }.forEach {
+                            Text(textoFormatado(it), color = p.texto, fontSize = 16.sp, lineHeight = 24.sp)
+                        }
+                    }
                 }
+                SecaoInfo.LICENCA -> ConteudoLicenca(c.licenca)
             }
         }
     }
 }
 
-/** HTML simples da introdução (negrito, itálico, parágrafos, listas, links). */
+/** "Licença:" na janela de informações: o link (ou "ver os termos de uso", que abre a licença). */
 @Composable
-private fun TextoHtml(html: String) {
+private fun LinhaLicenca(l: Licenca, abrirLicenca: () -> Unit) {
+    if (!l.existe) return
+    val p = LocalPaleta.current
+    val estilo = TextLinkStyles(SpanStyle(color = p.primaria, fontWeight = FontWeight.SemiBold))
+    Text(
+        buildAnnotatedString {
+            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("Licença: ") }
+            if (l.modo == "link" && l.url.isNotBlank()) {
+                withLink(LinkAnnotation.Url(l.url, estilo)) { append(l.rotulo.ifBlank { l.url }) }
+            } else {
+                withLink(LinkAnnotation.Clickable("licenca", estilo) { abrirLicenca() }) { append("ver os termos de uso") }
+            }
+        },
+        color = p.texto, fontSize = 16.sp, lineHeight = 26.sp,
+    )
+}
+
+/** Corpo do modal-licenca: texto integral em parágrafos, ou a etiqueta, o nome e o link. */
+@Composable
+private fun ConteudoLicenca(l: Licenca) {
+    val p = LocalPaleta.current
+    if (l.modo == "link" && l.url.isNotBlank()) {
+        if (l.rotulo.isNotBlank()) {
+            Text(
+                l.rotulo, color = p.texto, fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.28.sp,
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(p.primariaClara)
+                    .border(1.dp, p.bordaForte, RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 2.dp),
+            )
+        }
+        if (l.nome.isNotBlank()) Text(l.nome, color = p.texto, fontSize = 16.sp, lineHeight = 26.sp)
+        Text(
+            buildAnnotatedString {
+                withLink(LinkAnnotation.Url(l.url, TextLinkStyles(SpanStyle(color = p.primaria, fontWeight = FontWeight.SemiBold)))) { append(l.url) }
+            },
+            fontSize = 16.sp, lineHeight = 26.sp,
+        )
+    } else {
+        l.texto.split(Regex("\\r?\\n\\r?\\n")).map { it.trim() }.filter { it.isNotEmpty() }.forEach {
+            Text(it, color = p.texto, fontSize = 16.sp, lineHeight = 26.sp)
+        }
+    }
+}
+
+/** HTML da introdução, citação e referências (negrito, itálico, parágrafos, listas, links). */
+@Composable
+private fun TextoHtml(html: String, tamanho: Float = 16f, monoespacado: Boolean = false) {
     val cor = LocalPaleta.current.texto.toArgb()
     val link = LocalPaleta.current.primaria.toArgb()
     // TextView fora do Compose: tamanho e espaçamento seguem o painel de acessibilidade
-    val tamanho = with(LocalDensity.current) { 16.sp.toPx() }
+    val px = with(LocalDensity.current) { tamanho.sp.toPx() }
     val espacamento = LocalEspacamento.current
     AndroidView(
-        factory = { TextView(it) },
+        factory = { TextView(it).apply { movementMethod = android.text.method.LinkMovementMethod.getInstance() } },
         update = {
-            it.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, tamanho)
-            it.setLineSpacing(0f, if (espacamento) 1.85f else 1.3f)
+            it.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px)
+            it.setLineSpacing(0f, if (espacamento) 1.85f else if (monoespacado) 1.4f else 1.65f)
             it.letterSpacing = if (espacamento) 0.03f else 0f
+            it.typeface = if (monoespacado) android.graphics.Typeface.MONOSPACE else android.graphics.Typeface.DEFAULT
             it.setTextColor(cor)
             it.setLinkTextColor(link)
             it.text = HtmlCompat.fromHtml(html, HtmlCompat.FROM_HTML_MODE_COMPACT).trimEnd()
@@ -367,52 +474,76 @@ private fun TextoHtml(html: String) {
     )
 }
 
+// ─── Mídias offline ────────────────────────────────────────────────────────────
+
+/**
+ * Painel "Mídias offline" (#modal-midias-offline, como o painel de acessibilidade): resumo,
+ * pacotes com estado e barra de progresso, "Remover tudo" (dois toques) e "Baixar tudo". Na
+ * primeira vez ([intro]) explica as mídias e o botão secundário vira "Depois".
+ */
 @Composable
-private fun TelaMidias(midias: MidiasOffline, voltar: () -> Unit) {
+private fun FolhaMidias(midias: MidiasOffline, intro: Boolean, fechar: () -> Unit) {
+    val p = LocalPaleta.current
     LaunchedEffect(Unit) { midias.atualizar() }
     var confirmarRemocao by remember { mutableStateOf(false) }
-    TelaComVoltar("Mídias offline", voltar) { margem ->
+    LaunchedEffect(confirmarRemocao) {
+        if (confirmarRemocao) { delay(4000); confirmarRemocao = false }
+    }
+    Folha("Mídias offline", fechar, descricaoFechar = "Fechar mídias offline") { fecharAnimado ->
         val prontos = midias.pacotes.filter { midias.baixado(it.nome) }
         val faltam = midias.pacotes.filter { !midias.baixado(it.nome) && !midias.emAndamento(it.nome) }
-        LazyColumn(contentPadding = margem, modifier = Modifier.fillMaxSize()) {
-            item {
-                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        "${MidiasOffline.formatarBytes(prontos.sumOf { it.tamanho })} de ${MidiasOffline.formatarBytes(midias.pacotes.sumOf { it.tamanho })} " +
-                            "baixados (${prontos.size} de ${midias.pacotes.size} pacotes).",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OutlinedButton(onClick = { confirmarRemocao = true }, enabled = prontos.isNotEmpty(), modifier = Modifier.weight(1f)) { Text("Remover tudo") }
-                        Button(onClick = { midias.baixarTudo() }, enabled = faltam.isNotEmpty(), modifier = Modifier.weight(1f)) {
-                            Text(if (faltam.isEmpty()) "Baixar tudo" else "Baixar tudo (${MidiasOffline.formatarBytes(faltam.sumOf { it.tamanho })})")
-                        }
-                    }
+        val total = midias.pacotes.sumOf { it.tamanho }
+        if (intro) {
+            Text(
+                "Este dicionário tem ${MidiasOffline.formatarBytes(total)} de mídias que não vêm com a instalação. " +
+                    "Baixe agora para usar sem internet, ou depois, em Ajustes › Mídias offline.",
+                color = p.texto, fontSize = 14.sp, lineHeight = 21.sp,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Raios.pequeno)).background(p.primariaClara)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+            )
+        }
+        Text(
+            "${MidiasOffline.formatarBytes(prontos.sumOf { it.tamanho })} de ${MidiasOffline.formatarBytes(total)} " +
+                "baixados (${prontos.size} de ${midias.pacotes.size} pacotes).",
+            color = p.textoSecundario, fontSize = 14.sp,
+        )
+        Column {
+            midias.pacotes.forEachIndexed { i, pacote -> LinhaPacote(pacote, midias, ultimo = i == midias.pacotes.lastIndex) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (intro) {
+                Botao("Depois", EstiloBotao.CONTORNO, Modifier.weight(1f)) { fecharAnimado {} }
+            } else {
+                Botao(
+                    if (confirmarRemocao) "Confirmar remoção" else "Remover tudo", EstiloBotao.CONTORNO, Modifier.weight(1f),
+                    habilitado = prontos.isNotEmpty(),
+                ) {
+                    // Dois toques: o primeiro só pede confirmação
+                    if (!confirmarRemocao) confirmarRemocao = true
+                    else { confirmarRemocao = false; midias.removerTudo() }
                 }
             }
-            items(midias.pacotes, key = { it.nome }) { p -> LinhaPacote(p, midias) }
+            Botao(
+                if (faltam.isEmpty()) "Baixar tudo" else "Baixar tudo (${MidiasOffline.formatarBytes(faltam.sumOf { it.tamanho })})",
+                EstiloBotao.PRIMARIO, Modifier.weight(1f), habilitado = faltam.isNotEmpty(),
+            ) {
+                midias.baixarTudo()
+                if (intro) fecharAnimado {}
+            }
         }
-    }
-    if (confirmarRemocao) {
-        AlertDialog(
-            onDismissRequest = { confirmarRemocao = false },
-            title = { Text("Remover mídias baixadas?") },
-            text = { Text("As mídias poderão ser baixadas de novo depois.") },
-            confirmButton = { Button(onClick = { confirmarRemocao = false; midias.removerTudo() }) { Text("Remover") } },
-            dismissButton = { TextButton(onClick = { confirmarRemocao = false }) { Text("Cancelar") } },
-        )
     }
 }
 
 @Composable
-private fun LinhaPacote(p: PacoteMidia, midias: MidiasOffline) {
-    val e = midias.estados[p.nome]
+private fun LinhaPacote(pacote: PacoteMidia, midias: MidiasOffline, ultimo: Boolean) {
+    val p = LocalPaleta.current
+    val e = midias.estados[pacote.nome]
     val pct = if (e != null && e.total > 0) (e.baixado * 100 / e.total).toInt() else 0
     val (estado, erro) = when (e?.status) {
         null -> "Verificando…" to false
         AssetPackStatus.COMPLETED -> "Baixado" to false
         AssetPackStatus.PENDING -> "Na fila…" to false
-        AssetPackStatus.DOWNLOADING -> "Baixando… $pct% de ${MidiasOffline.formatarBytes(if (e.total > 0) e.total else p.tamanho)}" to false
+        AssetPackStatus.DOWNLOADING -> "Baixando… $pct% de ${MidiasOffline.formatarBytes(if (e.total > 0) e.total else pacote.tamanho)}" to false
         AssetPackStatus.TRANSFERRING -> "Instalando…" to false
         AssetPackStatus.WAITING_FOR_WIFI -> "Aguardando Wi-Fi" to false
         AssetPackStatus.REQUIRES_USER_CONFIRMATION -> "Aguardando sua confirmação" to false
@@ -420,25 +551,53 @@ private fun LinhaPacote(p: PacoteMidia, midias: MidiasOffline) {
         AssetPackStatus.CANCELED -> "Cancelado" to false
         else -> "Não baixado" to false
     }
-    ListItem(
-        headlineContent = { Text("${p.rotulo} · ${MidiasOffline.formatarBytes(p.tamanho)}") },
-        supportingContent = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(estado, color = if (erro) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
-                if (midias.emAndamento(p.nome)) {
-                    LinearProgressIndicator(
-                        progress = { if (e?.status == AssetPackStatus.TRANSFERRING) 1f else pct / 100f },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+    Row(
+        Modifier.fillMaxWidth().then(
+            if (ultimo) Modifier else Modifier.drawBehindLinha(p.borda),
+        ).padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("${pacote.rotulo} · ${MidiasOffline.formatarBytes(pacote.tamanho)}", color = p.texto, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(estado, color = if (erro) p.perigo else p.textoSecundario, fontSize = 12.sp)
+            if (midias.emAndamento(pacote.nome)) {
+                val fracao = if (e?.status == AssetPackStatus.TRANSFERRING) 1f else pct / 100f
+                Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)).background(p.borda)) {
+                    Box(Modifier.fillMaxWidth(fracao).height(4.dp).background(p.primaria))
                 }
             }
-        },
-        trailingContent = {
-            when {
-                midias.baixado(p.nome) -> OutlinedButton(onClick = { midias.remover(p.nome) }) { Text("Remover") }
-                midias.emAndamento(p.nome) -> OutlinedButton(onClick = { midias.cancelar(p.nome) }) { Text("Cancelar") }
-                else -> FilledTonalButton(onClick = { midias.baixar(listOf(p.nome)) }) { Text("Baixar") }
+        }
+        when {
+            midias.baixado(pacote.nome) -> Botao("Remover", EstiloBotao.CONTORNO, descricao = "Remover ${pacote.rotulo}") { midias.remover(pacote.nome) }
+            midias.emAndamento(pacote.nome) -> Botao("Cancelar", EstiloBotao.CONTORNO, descricao = "Cancelar download de ${pacote.rotulo}") { midias.cancelar(pacote.nome) }
+            else -> Botao("Baixar", EstiloBotao.SUAVE, descricao = "Baixar ${pacote.rotulo}") { midias.baixar(listOf(pacote.nome)) }
+        }
+    }
+}
+
+private fun Modifier.drawBehindLinha(cor: Color): Modifier = this.then(
+    Modifier.drawBehind { drawLine(cor, androidx.compose.ui.geometry.Offset(0f, size.height), androidx.compose.ui.geometry.Offset(size.width, size.height), 1.dp.toPx()) },
+)
+
+/** #modal-midia-pacote: a mídia tocada é de um pacote ainda não baixado. */
+@Composable
+private fun FolhaPedido(pacote: PacoteMidia, midias: MidiasOffline, fechar: () -> Unit) {
+    val p = LocalPaleta.current
+    val faltam = midias.pacotes.filter { !midias.baixado(it.nome) }
+    Folha("Mídia não baixada", fechar) { fecharAnimado ->
+        Text(
+            "Esta mídia faz parte do pacote \"${pacote.rotulo}\" (${MidiasOffline.formatarBytes(pacote.tamanho)}), que ainda não foi baixado. Baixar agora?",
+            color = p.texto, fontSize = 16.sp, lineHeight = 24.sp,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Botao("Agora não", EstiloBotao.CONTORNO, Modifier.weight(1f)) { fecharAnimado {} }
+            Botao("Baixar", EstiloBotao.PRIMARIO, Modifier.weight(1f)) { fecharAnimado { midias.baixar(listOf(pacote.nome)) } }
+        }
+        if (faltam.size > 1) {
+            Botao("Baixar todas as mídias (${MidiasOffline.formatarBytes(faltam.sumOf { it.tamanho })})", EstiloBotao.SUAVE, Modifier.fillMaxWidth()) {
+                fecharAnimado { midias.baixarTudo() }
             }
-        },
-    )
+        }
+    }
 }

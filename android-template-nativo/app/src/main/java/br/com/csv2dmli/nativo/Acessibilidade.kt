@@ -107,15 +107,9 @@ class Acessibilidade(private val prefs: Preferencias) {
 /** Animações desligadas (preferência ou sistema): as telas trocam sem transição. */
 val LocalSemAnimacao = compositionLocalOf { false }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PainelAcessibilidade(a11y: Acessibilidade, fechar: () -> Unit) {
-    val p = LocalPaleta.current
     val semAnimacao = LocalSemAnimacao.current
-    val folha = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val escopo = rememberCoroutineScope()
-    fun concluir() { escopo.launch { folha.hide() }.invokeOnCompletion { fechar() } }
-    val alturaMaxima = (LocalConfiguration.current.screenHeightDp * 0.92f).dp
     val escuroSistema = isSystemInDarkTheme()
     // Com o tema seguindo o sistema, marca o que está em uso (como aplicarTema do HTML)
     val temaAtual = when (a11y.tema) {
@@ -123,98 +117,43 @@ fun PainelAcessibilidade(a11y: Acessibilidade, fechar: () -> Unit) {
         else -> a11y.tema
     }
 
-    ModalBottomSheet(
-        onDismissRequest = fechar,
-        sheetState = folha,
-        containerColor = p.superficie,
-        contentColor = p.texto,
-        scrimColor = Color(0x80140F0A),
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        dragHandle = {
-            Box(Modifier.padding(top = 8.dp, bottom = 4.dp).size(44.dp, 4.dp).clip(RoundedCornerShape(50)).background(p.bordaForte))
-        },
-    ) {
-        Column(
-            Modifier.heightIn(max = alturaMaxima).verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp).padding(top = 6.dp, bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Acessibilidade", color = p.texto, fontSize = 19.2.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).semantics { heading() })
-                Box(
-                    Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button) { concluir() }
-                        .semantics { contentDescription = "Fechar acessibilidade" },
-                    contentAlignment = Alignment.Center,
-                ) { Icon(Icones.Fechar, null, tint = p.texto, modifier = Modifier.size(22.dp)) }
-            }
-
-            Grupo("Tamanho do texto") {
-                Segmentos {
-                    val rotulos = listOf("Texto pequeno (90%)", "Texto padrão (100%)", "Texto grande (115%)", "Texto muito grande (130%)")
-                    val tamanhos = listOf(13.6.sp, 16.8.sp, 20.8.sp, 24.8.sp)
-                    ESCALAS_TEXTO.forEachIndexed { i, e ->
-                        Segmento("A", a11y.escala == e, rotulos[i], tamanhos[i], FontWeight.Bold) { a11y.mudarEscala(e) }
-                    }
-                }
-                // .a11y-previa: borda tracejada
-                val borda = p.bordaForte
-                FlowRow(
-                    Modifier.fillMaxWidth()
-                        .drawBehind {
-                            drawRoundRect(
-                                borda, cornerRadius = CornerRadius(Raios.pequeno.toPx()),
-                                style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))),
-                            )
-                        }
-                        .padding(horizontal = 14.dp, vertical = 10.dp)
-                        .semantics(mergeDescendants = true) {},
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text("Pré-visualização", color = p.primaria, fontSize = 17.9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.Bottom))
-                    Text("assim fica o texto dos verbetes", color = p.textoSecundario, fontSize = 16.sp, modifier = Modifier.align(Alignment.Bottom))
+    Folha("Acessibilidade", fechar, descricaoFechar = "Fechar acessibilidade") { concluir ->
+        Grupo("Tamanho do texto") {
+            Segmentos {
+                val rotulos = listOf("Texto pequeno (90%)", "Texto padrão (100%)", "Texto grande (115%)", "Texto muito grande (130%)")
+                val tamanhos = listOf(13.6.sp, 16.8.sp, 20.8.sp, 24.8.sp)
+                ESCALAS_TEXTO.forEachIndexed { i, e ->
+                    Segmento("A", a11y.escala == e, rotulos[i], tamanhos[i], FontWeight.Bold) { a11y.mudarEscala(e) }
                 }
             }
+        }
 
-            Grupo("Tema") {
-                Segmentos {
-                    Segmento("Claro", temaAtual == ModoTema.CLARO) { a11y.mudarTema(ModoTema.CLARO) }
-                    Segmento("Escuro", temaAtual == ModoTema.ESCURO) { a11y.mudarTema(ModoTema.ESCURO) }
-                    Segmento("Alto contraste", temaAtual == ModoTema.CONTRASTE, pesoLargura = 1.4f) { a11y.mudarTema(ModoTema.CONTRASTE) }
-                }
+        Grupo("Tema") {
+            Segmentos {
+                Segmento("Claro", temaAtual == ModoTema.CLARO) { a11y.mudarTema(ModoTema.CLARO) }
+                Segmento("Escuro", temaAtual == ModoTema.ESCURO) { a11y.mudarTema(ModoTema.ESCURO) }
+                Segmento("Alto contraste", temaAtual == ModoTema.CONTRASTE, pesoLargura = 1.4f) { a11y.mudarTema(ModoTema.CONTRASTE) }
             }
+        }
 
-            Column {
-                LinhaSwitch("Espaçamento de leitura", "Mais espaço entre linhas e letras", a11y.espacamento) { a11y.alternarEspacamento() }
-                LinhaSwitch("Reduzir animações", "Segue a configuração do sistema por padrão", semAnimacao) { a11y.alternarSemAnimacao(semAnimacao) }
-                LinhaSwitch("Manter barra superior fixa", "Não ocultar a barra ao rolar a página", a11y.barraFixa, ultima = true) { a11y.alternarBarraFixa() }
-            }
+        Column {
+            LinhaSwitch("Espaçamento de leitura", "Mais espaço entre linhas e letras", a11y.espacamento) { a11y.alternarEspacamento() }
+            LinhaSwitch("Reduzir animações", "Segue a configuração do sistema por padrão", semAnimacao) { a11y.alternarSemAnimacao(semAnimacao) }
+            LinhaSwitch("Manter barra superior fixa", "Não ocultar a barra ao rolar a página", a11y.barraFixa, ultima = true) { a11y.alternarBarraFixa() }
+        }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                val forma = RoundedCornerShape(50)
-                Text(
-                    "Restaurar padrões", color = p.texto, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f).clip(forma).border(1.dp, p.bordaForte, forma)
-                        .clickable(role = Role.Button) { a11y.restaurar() }.padding(vertical = 13.dp),
-                )
-                Text(
-                    "Concluir", color = p.contraste, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f).clip(forma).background(p.primaria)
-                        .clickable(role = Role.Button) { concluir() }.padding(vertical = 13.dp),
-                )
-            }
+        // .painel-a11y-rodape
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Botao("Restaurar padrões", EstiloBotao.CONTORNO, Modifier.weight(1f)) { a11y.restaurar() }
+            Botao("Concluir", EstiloBotao.PRIMARIO, Modifier.weight(1f)) { concluir {} }
         }
     }
 }
 
 @Composable
 private fun Grupo(rotulo: String, conteudo: @Composable ColumnScope.() -> Unit) {
-    val p = LocalPaleta.current
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(
-            rotulo.uppercase(), color = p.textoSecundario, fontSize = 11.2.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp,
-            modifier = Modifier.semantics { heading() },
-        )
+        RotuloGrupo(rotulo)
         conteudo()
     }
 }

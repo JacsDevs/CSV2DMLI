@@ -1,15 +1,17 @@
 package br.com.csv2dmli.nativo
 
 import java.text.Collator
+import java.text.Normalizer
 import java.util.Locale
 
-// Agrupamento da lista principal com as mesmas regras do template HTML
-// (config/templates/html-cards/template.html: calcularContagemCaminhos, criarTituloCategoria e
-// a montagem dos títulos ao percorrer as entradas):
-// - ordem por campo semântico ("Outros" quando vazio), subcampos e termo;
-// - "Geral" não vira título;
-// - nível intermediário sem termos próprios não ganha título: vai como trilha no seguinte ("Aves › Rapina");
-// - estilo: 0 = campo (fixo no topo), 1 = subcampo, 2 = demais níveis (com trilha do nível acima).
+// Ordem e agrupamento da lista principal com as mesmas regras do template HTML
+// (config/templates/html-cards/template.html: aplicarFiltrosEBusca, caminhosGrupoItem,
+// calcularContagemCaminhos, criarTituloCategoria e a montagem dos títulos ao percorrer as entradas):
+// - por categoria: campo semântico ("Outros" quando vazio), subcampos e a posição do gerador;
+//   "Geral" não vira título; nível intermediário sem termos próprios não ganha título e vai como
+//   trilha no seguinte ("Aves › Rapina"); estilo 0 = campo (fixo no topo), 1 = subcampo, 2 = demais;
+// - "Organizar de A a Z": um título por letra, no alfabeto da língua (ou do português, com
+//   "Ordenar pelo português").
 
 private const val GERAL = "Geral"
 private const val OUTROS = "Outros"
@@ -18,13 +20,13 @@ private const val NIVEIS = 8   // CAMPO_SEMANTICO + SUB_CAMPO_SEMANTICO + _1 …
 sealed interface Linha {
     val chave: String
 
-    /** Nível 0: campo semântico. */
+    /** Nível 0: campo semântico (ou letra, em A–Z). */
     data class TituloCampo(val nome: String, val caminho: String, val total: Int, val colapsado: Boolean) : Linha {
         override val chave get() = "t:$caminho"
     }
 
-    /** Atalhos para os subcampos, logo abaixo do título do campo. */
-    data class Subcampos(val caminho: String, val nomes: List<String>) : Linha {
+    /** Atalhos para os subcampos, logo abaixo do título do campo: (nome, caminho). */
+    data class Subcampos(val caminho: String, val itens: List<Pair<String, String>>) : Linha {
         override val chave get() = "s:$caminho"
     }
 
@@ -38,24 +40,22 @@ sealed interface Linha {
 
     /** Uma linha de cards (1 ou 2 colunas) ou um verbete do modo lista. */
     data class Itens(val entradas: List<Entrada>) : Linha {
-        override val chave get() = "e:" + entradas.joinToString(",") { it.id }
+        override val chave get() = "e:" + entradas.joinToString(",") { it.chave }
     }
 }
 
-/** Linhas a exibir e, para os atalhos, o índice do título de cada nome de campo/subcampo. */
-data class Grupos(val linhas: List<Linha>, val ancoras: Map<String, Int>, val totalCampos: Map<String, Int>)
-
-private fun valores(e: Entrada): List<String> {
-    val v = ArrayList<String>(NIVEIS)
-    v.add(e.categoria.ifBlank { OUTROS })
-    e.subcategorias.take(NIVEIS - 1).forEach { v.add(it.trim()) }
-    while (v.size < NIVEIS) v.add("")
-    return v
-}
-
-private fun caminho(vals: List<String>, ate: Int) = vals.take(ate + 1).filter { it.isNotEmpty() }.joinToString("|")
+/**
+ * Linhas a exibir e, para ir até uma categoria, os títulos na ordem com o caminho normalizado
+ * (sem "Geral") de cada um, incluindo os níveis agrupados na trilha do título.
+ */
+data class Grupos(val linhas: List<Linha>, val titulos: List<Pair<String, Int>>)
 
 val colador: Collator = Collator.getInstance(Locale.forLanguageTag("pt-BR"))
+/** localeCompare(..., { sensitivity: 'base' }): ignora acentos e maiúsculas. */
+private val coladorBase: Collator = (Collator.getInstance(Locale.forLanguageTag("pt-BR"))).apply { strength = Collator.PRIMARY }
+
+/** Caminho "A|Geral|B" → "A|B" (normalizar de irParaCategoria no HTML). */
+fun normalizarCaminho(c: String): String = c.split('|').filter { it.isNotEmpty() && it != GERAL }.joinToString("|")
 
 /** Campos na ordem definida no gerador; os que não constam vão para o fim, em ordem alfabética. */
 fun comparadorCampos(ordem: List<String>): Comparator<String> {
@@ -67,37 +67,109 @@ fun comparadorCampos(ordem: List<String>): Comparator<String> {
     }
 }
 
-/**
- * Mesma ordem do HTML: campo, subcampos (posição a posição) e a posição definida no gerador.
- * Entradas invertidas não têm posição: ficam na ordem alfabética do termo.
- */
-fun ordenarPorCategoria(entradas: List<Entrada>, ordemCategorias: List<String>): List<Entrada> {
-    val chaves = entradas.associateWith(::valores)
-    val campos = comparadorCampos(ordemCategorias)
-    return entradas.sortedWith { a, b ->
-        val va = chaves.getValue(a)
-        val vb = chaves.getValue(b)
+/** extrairLetraPt do HTML: primeira letra sem acento, em maiúscula; "#" se não for letra. */
+fun letraPt(texto: String): String {
+    val base = texto.replace(Regex("[⁰¹²³⁴-⁹]+$"), "").trim()
+    if (base.isEmpty()) return "#"
+    val semPontuacao = base.replace(Regex("^[^\\p{L}\\p{N}]+"), "")
+    val alvo = semPontuacao.ifEmpty { base }
+    val semAcento = Normalizer.normalize(alvo, Normalizer.Form.NFD).replace(Regex("[̀-ͯ]"), "")
+    val cp = semAcento.codePointAt(0)
+    return if (Character.isLetter(cp)) String(Character.toChars(cp)).uppercase(Locale.forLanguageTag("pt-BR")) else "#"
+}
+
+/** Letra do grupo em "A a Z": da tradução em destaque (português) ou do alfabeto da língua. */
+fun letraDe(e: Entrada): String =
+    if (e.modoPortugues) letraPt(e.destaque) else e.letra.ifBlank { letraPt(e.termoPrincipal.ifBlank { e.termo }) }
+
+private fun compararLetras(a: String, b: String, ordem: List<String>): Int {
+    if (a == b) return 0
+    if (a == "#") return 1
+    if (b == "#") return -1
+    val ia = ordem.indexOf(a)
+    val ib = ordem.indexOf(b)
+    if (ia >= 0 && ib >= 0) return ia - ib
+    if (ia >= 0) return -1
+    if (ib >= 0) return 1
+    return colador.compare(a, b)
+}
+
+private fun ordemAlfaDe(e: Entrada) = if (e.ordemAlfa >= 0) e.ordemAlfa else if (e.ordem >= 0) e.ordem else 0
+
+/** compararEmPt do HTML: tradução em destaque sem acento, depois exata, depois a ordem alfabética. */
+private val compararEmPt = Comparator<Entrada> { a, b ->
+    val base = coladorBase.compare(a.destaque, b.destaque)
+    if (base != 0) return@Comparator base
+    val exato = colador.compare(a.destaque, b.destaque)
+    if (exato != 0) exato else ordemAlfaDe(a) - ordemAlfaDe(b)
+}
+
+/** Níveis de agrupamento da entrada (caminhosGrupoItem do HTML), sempre com [NIVEIS] posições. */
+fun valoresDe(e: Entrada, organizarAZ: Boolean): List<String> {
+    val v = ArrayList<String>(NIVEIS)
+    if (organizarAZ) {
+        v.add(letraDe(e))
+    } else {
+        v.add(e.categoria.ifBlank { OUTROS })
+        e.subcategorias.take(NIVEIS - 1).forEach { v.add(it.trim()) }
+    }
+    while (v.size < NIVEIS) v.add("")
+    return v
+}
+
+/** Ordem da lista, como aplicarFiltrosEBusca() do HTML (depois da busca e dos filtros). */
+fun ordenar(entradas: List<Entrada>, organizarAZ: Boolean, config: Config): List<Entrada> {
+    // Pares (entrada, níveis): a entrada é data class e não serve de chave barata num mapa
+    val pares = entradas.map { it to valoresDe(it, organizarAZ) }
+    if (organizarAZ) {
+        return pares.sortedWith { (a, va), (b, vb) ->
+            val la = va[0]
+            val lb = vb[0]
+            if (a.modoPortugues) {
+                if (la != lb) return@sortedWith compararLetras(la, lb, emptyList())
+                return@sortedWith compararEmPt.compare(a, b)
+            }
+            if (la != lb) return@sortedWith compararLetras(la, lb, config.ordemLetras)
+            val diff = ordemAlfaDe(a) - ordemAlfaDe(b)
+            if (diff != 0) diff else colador.compare(a.termo, b.termo)
+        }.map { it.first }
+    }
+    val campos = comparadorCampos(config.ordemCategorias)
+    return pares.sortedWith { (a, va), (b, vb) ->
         if (va[0] != vb[0]) return@sortedWith campos.compare(va[0], vb[0])
         for (i in 1 until NIVEIS) {
             if (va[i] != vb[i]) return@sortedWith colador.compare(va[i], vb[i])
         }
-        if (a.ordem >= 0 && b.ordem >= 0) a.ordem - b.ordem else colador.compare(a.termo, b.termo)
+        if (a.modoPortugues) compararEmPt.compare(a, b) else a.ordem - b.ordem
+    }.map { it.first }
+}
+
+/** Primeiro subnível (sem "Geral") de cada campo, no dicionário inteiro (arvoreSemantica do HTML). */
+fun subcamposPorCampo(entradas: List<Entrada>): Map<String, List<String>> {
+    val filhos = HashMap<String, MutableSet<String>>()
+    for (e in entradas) {
+        val niveis = (listOf(e.categoria) + e.subcategorias).map { it.trim() }.filter { it.isNotEmpty() && it != GERAL }
+        if (niveis.size >= 2) filhos.getOrPut(niveis[0]) { HashSet() }.add(niveis[1])
     }
+    return filhos.mapValues { (_, v) -> v.sortedWith(colador) }
 }
 
 /**
- * @param entradas já filtradas (busca, salvos) e ordenadas com [ordenarPorCategoria]
+ * @param entradas já filtradas e ordenadas com [ordenar]
  * @param colunas 1 ou 2 (modo cards); no modo lista, 1
  * @param colapsados caminhos ("Animais|Aves") recolhidos pelo usuário
+ * @param subcampos atalhos abaixo de cada campo ([subcamposPorCampo]); vazio em A–Z
  */
-fun montarGrupos(entradas: List<Entrada>, colunas: Int, colapsados: Set<String>): Grupos {
-    val todosVals = entradas.map(::valores)
+fun montarGrupos(
+    entradas: List<Entrada>, colunas: Int, colapsados: Set<String>, organizarAZ: Boolean,
+    subcampos: Map<String, List<String>>,
+): Grupos {
+    val todosVals = entradas.map { valoresDe(it, organizarAZ) }
+    fun caminho(vals: List<String>, ate: Int) = vals.take(ate + 1).filter { it.isNotEmpty() }.joinToString("|")
 
     // Contagens por caminho (todos os níveis) e de termos diretos de cada caminho
     val contagem = HashMap<String, Int>()
     val direta = HashMap<String, Int>()
-    // Árvore para os atalhos: filhos de cada campo (vazio e "Geral" não contam)
-    val filhos = LinkedHashMap<String, MutableSet<String>>()
     for (vals in todosVals) {
         for (i in 0 until NIVEIS) {
             if (vals[i].isEmpty()) continue
@@ -105,17 +177,13 @@ fun montarGrupos(entradas: List<Entrada>, colunas: Int, colapsados: Set<String>)
             contagem[c] = (contagem[c] ?: 0) + 1
         }
         val proprios = vals.filter { it.isNotEmpty() }.toMutableList()
-        while (proprios.size > 1 && proprios.last() == GERAL) proprios.removeAt(proprios.lastIndex)
+        if (!organizarAZ) while (proprios.size > 1 && proprios.last() == GERAL) proprios.removeAt(proprios.lastIndex)
         val cd = proprios.joinToString("|")
         direta[cd] = (direta[cd] ?: 0) + 1
-        val raiz = vals[0]
-        val filho = vals.drop(1).firstOrNull { it.isNotEmpty() && it != GERAL }
-        if (filho != null) filhos.getOrPut(raiz) { sortedSetOf(colador) }.add(filho)
     }
 
     val linhas = ArrayList<Linha>()
-    val ancoras = HashMap<String, Int>()
-    val totalCampos = LinkedHashMap<String, Int>()
+    val titulos = ArrayList<Pair<String, Int>>()
     val pendentes = ArrayList<Entrada>()
     fun descarregar() {
         pendentes.chunked(colunas.coerceAtLeast(1)).forEach { linhas.add(Linha.Itens(it)) }
@@ -133,7 +201,7 @@ fun montarGrupos(entradas: List<Entrada>, colunas: Int, colapsados: Set<String>)
         ultimos = vals
         if (mudou != -1) {
             descarregar()
-            fun ehTitulo(i: Int) = vals[i].isNotEmpty() && vals[i] != GERAL
+            fun ehTitulo(i: Int) = vals[i].isNotEmpty() && (organizarAZ || vals[i] != GERAL)
             fun agrupavel(i: Int): Boolean {
                 if (i == 0 || !ehTitulo(i)) return false
                 val temFilho = vals.drop(i + 1).any { it.isNotEmpty() && it != GERAL }
@@ -149,15 +217,14 @@ fun montarGrupos(entradas: List<Entrada>, colunas: Int, colapsados: Set<String>)
                 if (agrupavel(i)) { agrupados.add(vals[i]); continue }
                 val c = caminho(vals, i)
                 val total = contagem[c] ?: 0
-                if (i == 0) totalCampos[vals[0]] = total
                 if (!ocultoPor(c)) {
-                    val indice = linhas.size
-                    ancoras.putIfAbsent(vals[i], indice)
-                    agrupados.forEach { ancoras.putIfAbsent(it, indice) }
+                    titulos.add(normalizarCaminho(c) to linhas.size)
                     if (i == 0) {
                         linhas.add(Linha.TituloCampo(vals[0], c, total, c in colapsados))
-                        val subs = filhos[vals[0]]
-                        if (!subs.isNullOrEmpty() && c !in colapsados) linhas.add(Linha.Subcampos(c, subs.toList()))
+                        val subs = if (organizarAZ) null else subcampos[vals[0]]
+                        if (!subs.isNullOrEmpty() && c !in colapsados) {
+                            linhas.add(Linha.Subcampos(c, subs.map { it to normalizarCaminho("$c|$it") }))
+                        }
                     } else {
                         val nivelVisual = minOf(i - agrupados.size, 2)
                         val trilha = when {
@@ -172,11 +239,10 @@ fun montarGrupos(entradas: List<Entrada>, colunas: Int, colapsados: Set<String>)
             }
         }
         // O termo some se algum nível do seu caminho estiver recolhido
-        val caminhoTermo = caminho(vals, NIVEIS - 1)
-        val partes = caminhoTermo.split('|')
+        val partes = caminho(vals, NIVEIS - 1).split('|')
         val oculto = (1..partes.size).any { j -> partes.take(j).joinToString("|") in colapsados }
         if (!oculto) pendentes.add(e)
     }
     descarregar()
-    return Grupos(linhas, ancoras, totalCampos)
+    return Grupos(linhas, titulos)
 }
