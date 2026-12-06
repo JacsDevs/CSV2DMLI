@@ -87,14 +87,14 @@ fun BotaoMidia(caminho: String, video: Boolean, acoes: AcoesMidia, descricao: St
     val tamanho = if (pequeno) 28.dp else 34.dp
     Box(
         Modifier.size(tamanho).then(if (video) Modifier.donoDoVideo(acoes, dono) else Modifier)
-            .clip(CircleShape).background(if (tocando) p.acento else p.primariaClara)
-            .border(1.dp, if (tocando) Color.Transparent else p.borda, CircleShape)
             .tocavel(0.92f, descricao = when {
                 videoAberto -> "Fechar vídeo de "
                 video -> "Assistir "
                 tocando -> "Parar "
                 else -> "Ouvir "
-            } + descricao) { if (video) acoes.alternarVideo(caminho, dono) else acoes.tocarAudio(caminho) },
+            } + descricao) { if (video) acoes.alternarVideo(caminho, dono) else acoes.tocarAudio(caminho) }
+            .clip(CircleShape).background(if (tocando) p.acento else p.primariaClara)
+            .border(1.dp, if (tocando) Color.Transparent else p.borda, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Icone(
@@ -223,8 +223,8 @@ fun Cartao(e: Entrada, duasColunas: Boolean, detalhes: Boolean, mostrarCategoria
     val forma = RoundedCornerShape(Raios.normal)
     val nomeAcessivel = if (e.modoPortugues) "${e.destaque}, ${e.termo}" else e.termo + (if (e.traducaoPrincipal.isNotBlank()) ", ${e.traducaoPrincipal}" else "")
     Box(
-        modifier.clip(forma).background(p.superficie).border(1.dp, p.borda, forma)
-            .tocavel(0.99f, descricao = "$nomeAcessivel. Abrir detalhes", onClick = abrir),
+        modifier.tocavel(0.99f, descricao = "$nomeAcessivel. Abrir detalhes", onClick = abrir)
+            .clip(forma).background(p.superficie).border(1.dp, p.borda, forma),
     ) {
         val tamanhoTermo = if (duasColunas) 16.sp else 18.sp
         val texto: @Composable (Modifier) -> Unit = { mod ->
@@ -249,14 +249,14 @@ fun Cartao(e: Entrada, duasColunas: Boolean, detalhes: Boolean, mostrarCategoria
                         )
                         if (pronuncia != null) BotaoMidia(pronuncia.arquivo, pronuncia.video, acoes, "pronúncia de ${e.termo}", pequeno = true)
                     }
-                    if (e.traducaoPrincipal.isNotBlank()) Text(textoFormatado(e.traducaoPrincipal), color = p.textoSecundario, fontSize = 14.sp)
+                    if (e.traducaoPrincipal.isNotBlank()) Text(textoFormatado(e.traducaoPrincipal), color = p.textoSecundario, fontSize = 14.sp, lineHeight = 1.55.em)
                 }
                 // Rodapé = classe gramatical, só com "Detalhes" (a transcrição fica na lista e no verbete)
                 if (detalhes && e.classe.isNotBlank()) Etiqueta(e.classe, Modifier.padding(top = 6.dp))
             }
         }
         if (duasColunas) {
-            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (imagem != null) {
                     ImagemMidia(
                         imagem, acoes.midias, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(Raios.pequeno)), 400,
@@ -266,7 +266,8 @@ fun Cartao(e: Entrada, duasColunas: Boolean, detalhes: Boolean, mostrarCategoria
                 texto(Modifier.fillMaxWidth())
             }
         } else {
-            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            // 1 dp a mais: no HTML a borda de 1 px do .card fica fora do padding
+            Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 texto(Modifier.weight(1f))
                 if (imagem != null) {
                     ImagemMidia(imagem, acoes.midias, Modifier.size(84.dp).clip(RoundedCornerShape(Raios.pequeno)), 300, filtro = saturacao(0.88f))
@@ -472,9 +473,9 @@ private fun CartaoTexto(t: Texto, acoes: AcoesMidia, chave: String) {
             // Só as frases com áudio entram na leitura em sequência
             val comAudio = t.frases.mapIndexedNotNull { i, f -> if (f.audio.isNotBlank() && acoes.midias.existe(f.audio)) ("$chave/f$i" as Any) to f.audio else null }
             Box(
-                Modifier.size(28.dp).clip(CircleShape).background(if (lendo) p.acento else p.primariaClara)
-                    .border(1.dp, if (lendo) Color.Transparent else p.borda, CircleShape)
-                    .tocavel(0.92f, descricao = if (lendo) "Parar texto" else "Tocar texto") { acoes.lerTexto(chave, comAudio) },
+                Modifier.size(28.dp).tocavel(0.92f, descricao = if (lendo) "Parar texto" else "Tocar texto") { acoes.lerTexto(chave, comAudio) }
+                    .clip(CircleShape).background(if (lendo) p.acento else p.primariaClara)
+                    .border(1.dp, if (lendo) Color.Transparent else p.borda, CircleShape),
                 contentAlignment = Alignment.Center,
             ) { Icone(if (lendo) Icones.Pausa else Icones.Som, if (lendo) p.acentoContraste else p.primaria, 15.dp) }
         }
@@ -499,11 +500,12 @@ private fun LinhaFrase(f: Frase, chave: String, acoes: AcoesMidia) {
     LaunchedEffect(ativa) { if (ativa && acoes.leitura.value != null) trazer.bringIntoView() }
     val temAudio = f.audio.isNotBlank() && acoes.midias.existe(f.audio)
     Column(
-        Modifier.padding(bottom = 8.dp).fillMaxWidth().bringIntoViewRequester(trazer).clip(forma)
+        Modifier.padding(bottom = 8.dp).fillMaxWidth().bringIntoViewRequester(trazer)
+            .tocavel(0.99f, descricao = if (temAudio) "Ouvir frase: ${f.original}" else null) { acoes.tocarFrase(chave, f.audio) }
+            .clip(forma)
             .background(if (ativa) p.primariaClara else p.superficie2)
             .border(1.dp, if (ativa) p.primaria else Color.Transparent, forma)
             .drawBehind { if (ativa) drawRect(p.primaria, size = size.copy(width = 4.dp.toPx())) }
-            .tocavel(0.99f, descricao = if (temAudio) "Ouvir frase: ${f.original}" else null) { acoes.tocarFrase(chave, f.audio) }
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {

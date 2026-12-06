@@ -20,8 +20,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -56,7 +60,9 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -74,7 +80,18 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.text.Html
+import android.text.Layout
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.BulletSpan
+import android.text.style.LeadingMarginSpan
+import android.text.style.LineHeightSpan
+import android.text.style.RelativeSizeSpan
 import androidx.core.text.HtmlCompat
+import kotlin.math.roundToInt
 import androidx.core.view.WindowCompat
 import com.google.android.play.core.assetpacks.model.AssetPackStatus
 import kotlinx.coroutines.delay
@@ -245,7 +262,12 @@ private fun Navegacao(
                         else -> slideOutVertically(tween(dur, easing = EaseDrawer)) { it }
                     },
                 ) {
-                    Box(Modifier.fillMaxSize().then(if (ehTopo) Modifier else Modifier.clearAndSetSemantics {})) {
+                    // A camada fica com os toques que caem nela (fora dos botões, no rodapé...): sem
+                    // isso o toque passava para a lista por baixo e abria, por exemplo, Ajustes na barra de abas
+                    Box(
+                        Modifier.fillMaxSize().bloquearToques()
+                            .then(if (ehTopo) Modifier else Modifier.clearAndSetSemantics {}),
+                    ) {
                         ConteudoTela(
                             tela, dic, estadoPrincipal, acoes, salvos, alternarSalvo, navegar, midias,
                             trocar = { chave -> if (i < pilha.size) pilha[i] = Tela.Detalhe(chave) },
@@ -288,6 +310,14 @@ private fun Navegacao(
     midias.pedido.value?.let { pacote -> FolhaPedido(pacote, midias) { midias.pedido.value = null } }
 }
 
+/**
+ * Recebe todos os toques sem consumi-los: os filhos (botões, rolagem) continuam funcionando, mas
+ * o que estiver por baixo, numa camada irmã, não recebe mais nada.
+ */
+private fun Modifier.bloquearToques(): Modifier = pointerInput(Unit) {
+    awaitPointerEventScope { while (true) awaitPointerEvent() }
+}
+
 @Composable
 private fun ConteudoTela(
     tela: Tela,
@@ -326,25 +356,28 @@ private fun TelaFoto(caminho: String, legenda: String, midias: MidiasOffline, fe
     val bitmap by produceState<Bitmap?>(null, caminho) {
         value = midias.uri(caminho, pedirSeFaltar = false)?.let { CarregadorImagens.carregar(context, it, 2048) }
     }
-    Box(Modifier.fillMaxSize().background(Color(0xF2000000)).systemBarsPadding()) {
-        bitmap?.let {
-            Image(
-                it.asImageBitmap(), null,
-                Modifier.fillMaxSize().padding(16.dp).semantics { contentDescription = legenda.ifBlank { "Imagem ampliada" } },
-                contentScale = ContentScale.Fit,
-            )
+    // .lightbox-overlay: fundo rgba(12, 9, 6, 0.94), imagem com 20px de margem, até 88% da altura
+    // da tela e cantos arredondados; sem legenda (ela fica só para o leitor de tela)
+    val alturaMaxima = with(LocalDensity.current) { (LocalWindowInfo.current.containerSize.height * 0.88f).toDp() }
+    Box(Modifier.fillMaxSize().background(Color(0xF00C0906))) {
+        Box(Modifier.fillMaxSize().systemBarsPadding().padding(20.dp), contentAlignment = Alignment.Center) {
+            bitmap?.let {
+                Image(
+                    it.asImageBitmap(), null,
+                    Modifier.heightIn(max = alturaMaxima).aspectRatio(it.width.toFloat() / it.height)
+                        .clip(RoundedCornerShape(Raios.normal))
+                        .semantics { contentDescription = legenda.ifBlank { "Imagem ampliada" } },
+                    contentScale = ContentScale.Fit,
+                )
+            }
         }
+        // .lightbox-fechar: 46px, 16px abaixo da barra de status e 18px da direita
         Box(
-            Modifier.align(Alignment.TopEnd).padding(16.dp).size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.15f))
-                .tocavel(0.94f, descricao = "Fechar imagem", onClick = fechar),
+            Modifier.align(Alignment.TopEnd).systemBarsPadding().padding(top = 16.dp, end = 18.dp).size(46.dp)
+                .tocavel(0.94f, descricao = "Fechar imagem", onClick = fechar)
+                .clip(CircleShape).background(Color.White.copy(alpha = 0.14f)),
             contentAlignment = Alignment.Center,
         ) { Icone(Icones.Fechar, Color.White, 22.dp) }
-        if (legenda.isNotBlank()) {
-            Text(
-                textoFormatado(legenda), color = Color.White, fontSize = 14.sp, textAlign = TextAlign.Center,
-                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(16.dp),
-            )
-        }
     }
 }
 
@@ -354,7 +387,8 @@ private fun TelaFoto(caminho: String, legenda: String, midias: MidiasOffline, fe
 @Composable
 private fun TelaInfo(c: Config, secao: SecaoInfo, fechar: () -> Unit, abrir: (SecaoInfo) -> Unit) {
     val p = LocalPaleta.current
-    Column(Modifier.fillMaxSize().background(p.superficie)) {
+    // .modal-conteudo usa o fundo da página; só o cabeçalho fica na cor de superfície
+    Column(Modifier.fillMaxSize().background(p.fundo)) {
         CabecalhoJanela(fechar) { TituloJanela(secao.titulo) }
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding()
@@ -393,7 +427,7 @@ private fun TelaInfo(c: Config, secao: SecaoInfo, fechar: () -> Unit, abrir: (Se
                 }
                 SecaoInfo.REFERENCIAS -> {
                     if (c.referenciasHtml.isNotBlank()) {
-                        TextoHtml(c.referenciasHtml)
+                        TextoHtml(c.referenciasHtml, entrelinha = 1.5f, margem = 16.dp)
                     } else {
                         c.referencias.filter { it.isNotBlank() }.forEach {
                             Text(textoFormatado(it), color = p.texto, fontSize = 16.sp, lineHeight = 24.sp)
@@ -411,7 +445,7 @@ private fun TelaInfo(c: Config, secao: SecaoInfo, fechar: () -> Unit, abrir: (Se
 private fun LinhaLicenca(l: Licenca, abrirLicenca: () -> Unit) {
     if (!l.existe) return
     val p = LocalPaleta.current
-    val estilo = TextLinkStyles(SpanStyle(color = p.primaria, fontWeight = FontWeight.SemiBold))
+    val estilo = TextLinkStyles(SpanStyle(color = p.primaria))
     Text(
         buildAnnotatedString {
             withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("Licença: ") }
@@ -440,7 +474,7 @@ private fun ConteudoLicenca(l: Licenca) {
         if (l.nome.isNotBlank()) Text(l.nome, color = p.texto, fontSize = 16.sp, lineHeight = 26.sp)
         Text(
             buildAnnotatedString {
-                withLink(LinkAnnotation.Url(l.url, TextLinkStyles(SpanStyle(color = p.primaria, fontWeight = FontWeight.SemiBold)))) { append(l.url) }
+                withLink(LinkAnnotation.Url(l.url, TextLinkStyles(SpanStyle(color = p.primaria)))) { append(l.url) }
             },
             fontSize = 16.sp, lineHeight = 26.sp,
         )
@@ -451,27 +485,129 @@ private fun ConteudoLicenca(l: Licenca) {
     }
 }
 
-/** HTML da introdução, citação e referências (negrito, itálico, parágrafos, listas, links). */
+/**
+ * HTML da introdução, citação e referências (negrito, itálico, parágrafos, listas, links).
+ * @param entrelinha line-height (1.65 da .modal-texto; 1.5 no .referencia-item)
+ * @param margem margem de baixo dos parágrafos e listas (12px; 16px no .referencia-item)
+ */
 @Composable
-private fun TextoHtml(html: String, tamanho: Float = 16f, monoespacado: Boolean = false) {
+private fun TextoHtml(html: String, tamanho: Float = 16f, monoespacado: Boolean = false, entrelinha: Float = 1.65f, margem: Dp = 12.dp) {
     val cor = LocalPaleta.current.texto.toArgb()
     val link = LocalPaleta.current.primaria.toArgb()
     // TextView fora do Compose: tamanho e espaçamento seguem o painel de acessibilidade
     val px = with(LocalDensity.current) { tamanho.sp.toPx() }
     val espacamento = LocalEspacamento.current
+    // Listas com o recuo do HTML (.modal-texto ul: margin-left 22px, marcador fora do texto)
+    val recuo = with(LocalDensity.current) { 22.dp.roundToPx() }
+    val margemBloco = with(LocalDensity.current) { margem.roundToPx() }
     AndroidView(
         factory = { TextView(it).apply { movementMethod = android.text.method.LinkMovementMethod.getInstance() } },
         update = {
             it.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px)
-            it.setLineSpacing(0f, if (espacamento) 1.85f else if (monoespacado) 1.4f else 1.65f)
+            // line-height do CSS (1.65 da .modal-texto) é proporcional ao tamanho da fonte; o
+            // multiplicador do TextView incidiria sobre a altura natural da fonte (~1.17) e
+            // deixaria as linhas bem mais afastadas que no HTML
+            // Os títulos (h1–h3) são maiores que o texto, então a entrelinha é aplicada linha a
+            // linha, proporcional à maior fonte de cada uma (LinhasHtml)
+            it.setLineSpacing(0f, 1f)
+            it.includeFontPadding = false
             it.letterSpacing = if (espacamento) 0.03f else 0f
             it.typeface = if (monoespacado) android.graphics.Typeface.MONOSPACE else android.graphics.Typeface.DEFAULT
             it.setTextColor(cor)
             it.setLinkTextColor(link)
-            it.text = HtmlCompat.fromHtml(html, HtmlCompat.FROM_HTML_MODE_COMPACT).trimEnd()
+            // Margens de bloco: p, ul e ol têm 12px embaixo (e as listas em cima); os títulos não
+            // (reset * { margin: 0 }). Um marcador vazio registra onde cada bloco termina
+            val fimBlocos = mutableListOf<Int>()
+            val fonte = html.replace(Regex("(</(p|ul|ol)>)", RegexOption.IGNORE_CASE), "$1<espbloco></espbloco>")
+                .replace(Regex("(<(ul|ol)[\\s>])", RegexOption.IGNORE_CASE), "<espbloco></espbloco>$1")
+                // <code> em fonte monoespaçada, como no navegador (o Html do Android só conhece <tt>)
+                .replace(Regex("<(/?)code\\b[^>]*>", RegexOption.IGNORE_CASE), "<$1tt>")
+            val marcador = Html.TagHandler { abrindo, tag, saida, _ ->
+                if (abrindo && tag.equals("espbloco", ignoreCase = true)) fimBlocos += saida.length
+            }
+            val texto = SpannableStringBuilder(HtmlCompat.fromHtml(fonte, HtmlCompat.FROM_HTML_MODE_COMPACT, null, marcador).trimEnd())
+            // Tamanhos dos títulos como os do navegador (h1 2em, h2 1.5em, h3 1.17em...), no lugar
+            // dos do Android (1.5, 1.4, 1.3...)
+            val tamanhosTitulo = mapOf(1.5f to 2f, 1.4f to 1.5f, 1.3f to 1.17f, 1.2f to 1f, 1.1f to 0.83f, 1f to 0.67f)
+            texto.getSpans(0, texto.length, RelativeSizeSpan::class.java).forEach { r ->
+                val novo = tamanhosTitulo[r.sizeChange] ?: return@forEach
+                val ini = texto.getSpanStart(r); val fim = texto.getSpanEnd(r); val flags = texto.getSpanFlags(r)
+                texto.removeSpan(r)
+                texto.setSpan(RelativeSizeSpan(novo), ini, fim, flags)
+            }
+            // blockquote sem barra nem recuo: o reset * { margin: 0 } tira a margem do navegador
+            texto.getSpans(0, texto.length, android.text.style.QuoteSpan::class.java).forEach { q -> texto.removeSpan(q) }
+            val metricas = android.graphics.Paint().apply { textSize = px; typeface = it.typeface }.fontMetrics
+            texto.setSpan(
+                LinhasHtml(
+                    px, metricas.ascent / px, metricas.descent / px,
+                    if (espacamento) 1.85f else entrelinha,
+                    fimBlocos.filter { f -> f in 1 until texto.length }.toSortedSet(), margemBloco,
+                ),
+                0, texto.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE,
+            )
+            // Links sem sublinhado (a { text-decoration: none })
+            texto.getSpans(0, texto.length, android.text.style.URLSpan::class.java).forEach { u ->
+                val ini = texto.getSpanStart(u); val fim = texto.getSpanEnd(u); val flags = texto.getSpanFlags(u)
+                texto.removeSpan(u)
+                texto.setSpan(LinkSemSublinhado(u.url), ini, fim, flags)
+            }
+            texto.getSpans(0, texto.length, BulletSpan::class.java).forEach { b ->
+                val ini = texto.getSpanStart(b); val fim = texto.getSpanEnd(b); val flags = texto.getSpanFlags(b)
+                texto.removeSpan(b)
+                texto.setSpan(MarcadorLista(recuo, px * 0.16f), ini, fim, flags)
+            }
+            it.text = texto
         },
         modifier = Modifier.fillMaxWidth(),
     )
+}
+
+/**
+ * Altura de cada linha como no CSS: line-height proporcional à maior fonte da linha (títulos são
+ * maiores), com a sobra dividida em cima e embaixo, e a margem de baixo na linha onde um bloco
+ * termina. A altura sai do tamanho da fonte, não das métricas que chegam do StaticLayout, que
+ * variam de linha para linha com as fontes de reserva (acentos, símbolos).
+ * @param ascentEm ascent da fonte do texto por unidade de tamanho (negativo)
+ * @param fimBlocos posições logo depois do último caractere de cada bloco
+ */
+private class LinhasHtml(
+    private val px: Float, private val ascentEm: Float, private val descentEm: Float,
+    private val entrelinha: Float, private val fimBlocos: java.util.SortedSet<Int>, private val margem: Int,
+) : LineHeightSpan {
+    override fun chooseHeight(text: CharSequence, start: Int, end: Int, spanstartv: Int, lineHeight: Int, fm: Paint.FontMetricsInt) {
+        val escala = (text as? Spanned)?.getSpans(start, end, RelativeSizeSpan::class.java)
+            ?.maxOfOrNull { it.sizeChange }?.coerceAtLeast(1f) ?: 1f
+        val tamanho = px * escala
+        val ascent = -ascentEm * tamanho
+        val descent = descentEm * tamanho
+        val meia = (tamanho * entrelinha - ascent - descent) / 2f
+        fm.ascent = -(ascent + meia).roundToInt(); fm.top = fm.ascent
+        val fimBloco = fimBlocos.subSet(start + 1, end + 1).isNotEmpty()
+        fm.descent = (descent + meia).roundToInt() + (if (fimBloco) margem else 0); fm.bottom = fm.descent
+    }
+}
+
+private class LinkSemSublinhado(url: String) : android.text.style.URLSpan(url) {
+    override fun updateDrawState(ds: android.text.TextPaint) {
+        super.updateDrawState(ds)
+        ds.isUnderlineText = false
+    }
+}
+
+/** Marcador "disc" de lista do HTML: bolinha centrada no recuo, na altura do meio das minúsculas. */
+private class MarcadorLista(private val recuo: Int, private val raio: Float) : LeadingMarginSpan {
+    override fun getLeadingMargin(first: Boolean) = recuo
+    override fun drawLeadingMargin(
+        c: Canvas, paint: Paint, x: Int, dir: Int, top: Int, baseline: Int, bottom: Int,
+        text: CharSequence, start: Int, end: Int, first: Boolean, layout: Layout?,
+    ) {
+        if ((text as? Spanned)?.getSpanStart(this) != start) return
+        val estilo = paint.style
+        paint.style = Paint.Style.FILL
+        c.drawCircle(x + dir * (recuo / 2f), baseline - paint.textSize * 0.3f, raio, paint)
+        paint.style = estilo
+    }
 }
 
 // ─── Mídias offline ────────────────────────────────────────────────────────────
@@ -510,12 +646,12 @@ private fun FolhaMidias(midias: MidiasOffline, intro: Boolean, fechar: () -> Uni
         Column {
             midias.pacotes.forEachIndexed { i, pacote -> LinhaPacote(pacote, midias, ultimo = i == midias.pacotes.lastIndex) }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (intro) {
-                Botao("Depois", EstiloBotao.CONTORNO, Modifier.weight(1f)) { fecharAnimado {} }
+                Botao("Depois", EstiloBotao.CONTORNO, Modifier.weight(1f).fillMaxHeight()) { fecharAnimado {} }
             } else {
                 Botao(
-                    if (confirmarRemocao) "Confirmar remoção" else "Remover tudo", EstiloBotao.CONTORNO, Modifier.weight(1f),
+                    if (confirmarRemocao) "Confirmar remoção" else "Remover tudo", EstiloBotao.CONTORNO, Modifier.weight(1f).fillMaxHeight(),
                     habilitado = prontos.isNotEmpty(),
                 ) {
                     // Dois toques: o primeiro só pede confirmação
@@ -525,7 +661,7 @@ private fun FolhaMidias(midias: MidiasOffline, intro: Boolean, fechar: () -> Uni
             }
             Botao(
                 if (faltam.isEmpty()) "Baixar tudo" else "Baixar tudo (${MidiasOffline.formatarBytes(faltam.sumOf { it.tamanho })})",
-                EstiloBotao.PRIMARIO, Modifier.weight(1f), habilitado = faltam.isNotEmpty(),
+                EstiloBotao.PRIMARIO, Modifier.weight(1f).fillMaxHeight(), habilitado = faltam.isNotEmpty(),
             ) {
                 midias.baixarTudo()
                 if (intro) fecharAnimado {}
@@ -590,9 +726,9 @@ private fun FolhaPedido(pacote: PacoteMidia, midias: MidiasOffline, fechar: () -
             "Esta mídia faz parte do pacote \"${pacote.rotulo}\" (${MidiasOffline.formatarBytes(pacote.tamanho)}), que ainda não foi baixado. Baixar agora?",
             color = p.texto, fontSize = 16.sp, lineHeight = 24.sp,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Botao("Agora não", EstiloBotao.CONTORNO, Modifier.weight(1f)) { fecharAnimado {} }
-            Botao("Baixar", EstiloBotao.PRIMARIO, Modifier.weight(1f)) { fecharAnimado { midias.baixar(listOf(pacote.nome)) } }
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Botao("Agora não", EstiloBotao.CONTORNO, Modifier.weight(1f).fillMaxHeight()) { fecharAnimado {} }
+            Botao("Baixar", EstiloBotao.PRIMARIO, Modifier.weight(1f).fillMaxHeight()) { fecharAnimado { midias.baixar(listOf(pacote.nome)) } }
         }
         if (faltam.size > 1) {
             Botao("Baixar todas as mídias (${MidiasOffline.formatarBytes(faltam.sumOf { it.tamanho })})", EstiloBotao.SUAVE, Modifier.fillMaxWidth()) {
