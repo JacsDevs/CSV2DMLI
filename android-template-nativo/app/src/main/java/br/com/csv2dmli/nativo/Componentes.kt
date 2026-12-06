@@ -16,6 +16,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,10 +27,14 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -44,19 +49,20 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -69,7 +75,9 @@ import androidx.compose.ui.text.fromHtml
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -86,12 +94,42 @@ val EaseBarra = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
 @Composable
 fun duracao(ms: Int): Int = if (LocalSemAnimacao.current) 0 else ms
 
-/** Retorno ao toque dos controles do HTML (transform: scale(...) em :active). */
+/**
+ * Escala, opacidade e giro sempre numa camada (graphicsLayer). Os Modifier.scale/alpha/rotate do
+ * Compose tiram a camada quando o valor volta ao neutro (1 ou 0°): no meio de uma animação a
+ * cadeia de modificadores muda de forma, e o fundo e a borda desenhados antes da camada deixavam
+ * de ser redesenhados (pílulas "sumindo" depois do toque até a tela ser recomposta).
+ */
+fun Modifier.opacidade(valor: Float): Modifier = graphicsLayer { alpha = valor }
+fun Modifier.girar(graus: Float): Modifier = graphicsLayer { rotationZ = graus }
+
+/**
+ * Retorno ao toque dos controles do HTML (transform: scale(...) em :active, 160ms ease-out).
+ * A escala só vale para o que é desenhado depois dela na cadeia: este modificador (ou [tocavel])
+ * vem antes de clip, background, border e shadow, senão só o ícone encolhe.
+ *
+ * O afundar termina antes de voltar: num toque rápido (ou dentro de uma lista rolável, onde o
+ * Compose só avisa o toque ao soltar) o "pressionado" duraria um quadro e não se veria nada.
+ */
 @Composable
 fun Modifier.aoPressionar(interacao: MutableInteractionSource, escala: Float): Modifier {
-    val pressionado by interacao.collectIsPressedAsState()
-    val valor by animateFloatAsState(if (pressionado) escala else 1f, tween(duracao(160), easing = EaseOut), label = "toque")
-    return scale(valor)
+    val valor = remember { Animatable(1f) }
+    val descer = duracao(100)
+    val subir = duracao(160)
+    LaunchedEffect(interacao, escala, descer, subir) {
+        var descida: Job? = null
+        interacao.interactions.collect { i ->
+            when (i) {
+                is PressInteraction.Press -> descida = launch { valor.animateTo(escala, tween(descer, easing = EaseOut)) }
+                is PressInteraction.Release, is PressInteraction.Cancel -> {
+                    val anterior = descida
+                    launch { anterior?.join(); valor.animateTo(1f, tween(subir, easing = EaseOut)) }
+                }
+            }
+        }
+    }
+    // Lido só na fase de desenho: a animação não recompõe o botão a cada quadro
+    return graphicsLayer { scaleX = valor.value; scaleY = valor.value }
 }
 
 /**
@@ -142,8 +180,9 @@ fun Botao(
         EstiloBotao.PERIGO -> Triple(Color.Transparent, p.perigo, p.perigo)
     }
     Box(
-        modifier.alpha(if (habilitado) 1f else 0.5f).heightIn(min = 44.dp).clip(forma).background(fundo).border(1.dp, borda, forma)
+        modifier.opacidade(if (habilitado) 1f else 0.5f).heightIn(min = 44.dp)
             .tocavel(if (estilo == EstiloBotao.PRIMARIO) 0.98f else 0.97f, habilitado = habilitado, descricao = descricao, onClick = onClick)
+            .clip(forma).background(fundo).border(1.dp, borda, forma)
             .padding(horizontal = 18.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -155,7 +194,7 @@ fun Botao(
 @Composable
 fun BotaoIcone(desenho: DesenhoIcone, descricao: String, cor: Color = LocalPaleta.current.textoSecundario, onClick: () -> Unit) {
     Box(
-        Modifier.size(44.dp).clip(CircleShape).tocavel(0.94f, descricao = descricao, onClick = onClick),
+        Modifier.size(44.dp).tocavel(0.94f, descricao = descricao, onClick = onClick).clip(CircleShape),
         contentAlignment = Alignment.Center,
     ) { Icone(desenho, cor, 22.dp) }
 }
@@ -171,10 +210,10 @@ fun BotaoJanela(
 ) {
     val p = LocalPaleta.current
     Box(
-        modifier.size(44.dp).alpha(if (habilitado) 1f else 0.35f).clip(CircleShape)
-            .background(if (ativo) p.acento else p.superficie2)
-            .border(1.dp, if (ativo) Color.Transparent else p.borda, CircleShape)
-            .tocavel(0.94f, habilitado = habilitado, descricao = descricao, onClick = onClick),
+        modifier.size(44.dp).opacidade(if (habilitado) 1f else 0.35f)
+            .tocavel(0.94f, habilitado = habilitado, descricao = descricao, onClick = onClick)
+            .clip(CircleShape).background(if (ativo) p.acento else p.superficie2)
+            .border(1.dp, if (ativo) Color.Transparent else p.borda, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Icone(desenho, if (ativo) p.acentoContraste else p.textoSecundario, tamanhoIcone)
@@ -187,7 +226,7 @@ fun Etiqueta(texto: String, modifier: Modifier = Modifier, borda: Boolean = fals
     val p = LocalPaleta.current
     val forma = RoundedCornerShape(50)
     Text(
-        texto, color = p.primaria, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.2.sp, lineHeight = 16.sp,
+        texto, color = p.primaria, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.2.sp, lineHeight = 1.55.em,
         maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         modifier = modifier.clip(forma).background(p.primariaClara)
             .then(if (borda) Modifier.border(1.dp, p.borda, forma) else Modifier)
@@ -201,7 +240,7 @@ fun Etiqueta(texto: String, modifier: Modifier = Modifier, borda: Boolean = fals
 @Composable
 fun RotuloGrupo(texto: String, modifier: Modifier = Modifier) {
     Text(
-        texto, color = LocalPaleta.current.textoSecundario, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+        texto, color = LocalPaleta.current.textoSecundario, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, lineHeight = 1.55.em,
         modifier = modifier.semantics { heading() },
     )
 }
@@ -221,7 +260,8 @@ fun LinhaSheet(
             .background(if (pressionado) p.superficie2 else p.superficie).border(1.dp, p.borda, forma)
             .then(if (descricao != null) Modifier.semantics { contentDescription = descricao } else Modifier)
             .clickable(interacao, indication = null, role = papel, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            // padding 14px 16px do .linha-sheet mais a borda de 1px, que no HTML fica fora dele
+            .padding(horizontal = 17.dp, vertical = 15.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         content = conteudo,
@@ -231,12 +271,20 @@ fun LinhaSheet(
 /** Texto da .linha-sheet. */
 @Composable
 fun RowScope.TextoLinha(texto: String) {
-    Text(texto, color = LocalPaleta.current.texto, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+    Text(texto, color = LocalPaleta.current.texto, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, lineHeight = 1.55.em, modifier = Modifier.weight(1f))
 }
 
 /**
  * Painel que sobe de baixo (.bottom-sheet e .painel-a11y no celular): raio 24 no topo, alça,
- * cabeçalho com título e fechar, conteúdo rolável até [alturaMaxima] da tela.
+ * cabeçalho com título e fechar, conteúdo rolável. O padrão é o .painel-a11y; o .bottom-sheet
+ * (Ajustes) muda as medidas abaixo.
+ * @param alturaMaxima fração da altura da tela para o painel inteiro (max-height: 92dvh)
+ * @param alcaTopo distância da alça ao topo do painel
+ * @param aposCabecalho espaço entre o cabeçalho e o conteúdo
+ * @param espacoItens espaço entre os blocos do conteúdo (gap do .painel-a11y, margem do .sheet-grupo)
+ * @param espacoFinal espaço embaixo, acima da barra de navegação
+ * @param cabecalhoFixo cabeçalho parado enquanto o conteúdo rola (sticky no .painel-a11y; no
+ *   .bottom-sheet ele rola junto)
  */
 @Composable
 fun Folha(
@@ -245,13 +293,26 @@ fun Folha(
     descricaoFechar: String = "Fechar",
     fundo: Color = LocalPaleta.current.superficie,
     alturaMaxima: Float = 0.92f,
+    alcaTopo: Dp = 12.dp,
+    aposCabecalho: Dp = 24.dp,
+    espacoItens: Dp = 18.dp,
+    espacoFinal: Dp = 20.dp,
+    cabecalhoFixo: Boolean = true,
     conteudo: @Composable ColumnScope.(fecharAnimado: (() -> Unit) -> Unit) -> Unit,
 ) {
     val p = LocalPaleta.current
     val estado = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val escopo = rememberCoroutineScope()
     val fecharAnimado: (() -> Unit) -> Unit = { depois -> escopo.launch { estado.hide() }.invokeOnCompletion { fechar(); depois() } }
-    val altura = (LocalConfiguration.current.screenHeightDp * alturaMaxima).dp
+    // O max-height do HTML vale para o painel inteiro: do limite saem a alça e a área da barra de navegação
+    val densidadeAtual = LocalDensity.current
+    val altura = with(densidadeAtual) {
+        (LocalWindowInfo.current.containerSize.height * alturaMaxima).toDp() - alcaTopo - 4.dp -
+            WindowInsets.navigationBars.getBottom(densidadeAtual).toDp()
+    }
+    // Janela criada com a densidade base; o conteúdo volta a usar a escala do texto
+    val escalada = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides (LocalDensidadeBase.current ?: escalada)) {
     ModalBottomSheet(
         onDismissRequest = fechar,
         sheetState = estado,
@@ -260,22 +321,29 @@ fun Folha(
         scrimColor = Color(0x80140F0A),
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         dragHandle = {
-            Box(Modifier.padding(top = 8.dp, bottom = 4.dp).size(44.dp, 4.dp).clip(RoundedCornerShape(50)).background(p.bordaForte))
+            Box(Modifier.padding(top = alcaTopo).size(44.dp, 4.dp).clip(RoundedCornerShape(50)).background(p.bordaForte))
         },
     ) {
-        Column(Modifier.heightIn(max = altura).padding(horizontal = 20.dp)) {
-            Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        CompositionLocalProvider(LocalDensity provides escalada) {
+        // Centro do fechar a 54 px do topo do painel nos dois painéis do HTML
+        val cabecalho = @Composable {
+            Row(Modifier.fillMaxWidth().padding(top = 28.dp - alcaTopo, bottom = aposCabecalho), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     titulo, color = p.texto, fontSize = 18.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f).semantics { heading() },
                 )
                 BotaoIcone(Icones.Fechar, descricaoFechar) { fecharAnimado {} }
             }
-            Column(
-                Modifier.verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp),
-            ) { conteudo(fecharAnimado) }
         }
+        Column(Modifier.heightIn(max = altura).padding(horizontal = 20.dp)) {
+            if (cabecalhoFixo) cabecalho()
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = espacoFinal)) {
+                if (!cabecalhoFixo) cabecalho()
+                Column(verticalArrangement = Arrangement.spacedBy(espacoItens)) { conteudo(fecharAnimado) }
+            }
+        }
+        }
+    }
     }
 }
 
@@ -289,7 +357,8 @@ fun CabecalhoJanela(fechar: () -> Unit, descricaoFechar: String = "Fechar", cont
     Row(
         Modifier.fillMaxWidth().background(p.superficie)
             .drawBehind { drawLine(p.borda, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }
-            .statusBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
+            // 11 = padding de 10px + a borda de 1px de baixo, que no HTML soma à altura
+            .topoSeguro(10.dp).padding(start = 16.dp, end = 16.dp, bottom = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -297,6 +366,14 @@ fun CabecalhoJanela(fechar: () -> Unit, descricaoFechar: String = "Fechar", cont
         BotaoJanela(Icones.Fechar, descricaoFechar, onClick = fechar)
     }
 }
+
+/**
+ * padding-top: max(N, env(safe-area-inset-top)) do HTML: a barra de status já serve de margem
+ * de cima, em vez de somar as duas.
+ */
+@Composable
+fun Modifier.topoSeguro(minimo: Dp): Modifier =
+    this.windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets(top = minimo)))
 
 /** Título h2 das janelas (18px, negrito). */
 @Composable
@@ -350,7 +427,7 @@ fun CamadaAvisos(margemInferior: Dp, modifier: Modifier = Modifier) {
                 Text(
                     aviso.texto, color = p.fundo, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 24.dp)
-                        .alpha(visivel.value)
+                        .graphicsLayer { alpha = visivel.value }
                         .padding(top = ((1f - visivel.value) * 10f).dp)
                         .widthIn(max = 480.dp)
                         .shadow(12.dp, RoundedCornerShape(50))
@@ -374,8 +451,8 @@ fun BotaoFlutuante(visivel: Boolean, desenho: DesenhoIcone, descricao: String, m
         modifier = modifier,
     ) {
         Box(
-            Modifier.size(50.dp).shadow(12.dp, CircleShape).clip(CircleShape).background(p.superficie).border(1.dp, p.borda, CircleShape)
-                .tocavel(0.94f, descricao = descricao, onClick = onClick),
+            Modifier.size(50.dp).tocavel(0.94f, descricao = descricao, onClick = onClick)
+                .shadow(12.dp, CircleShape).clip(CircleShape).background(p.superficie).border(1.dp, p.borda, CircleShape),
             contentAlignment = Alignment.Center,
         ) { Icone(desenho, p.primaria, 22.dp) }
     }
