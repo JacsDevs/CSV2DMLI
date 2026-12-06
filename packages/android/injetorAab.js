@@ -123,6 +123,16 @@ export class InjetorAab {
 
         // 4. Injetar ícones redimensionados para cada densidade
         const icones = opcoes.iconesProntos || await gerarIconesDensidades(conteudo.iconeBytes);
+        // Só substitui caminhos que o resources.arsc do template referencia. Se o template foi
+        // compilado com os caminhos de recursos encurtados (res/0H.png), os ícones gravados aqui
+        // seriam ignorados e o app sairia com o ícone padrão do template.
+        const ausentes = [...icones.keys()].filter((sufixo) => !(`${resDir}${sufixo}` in arquivos));
+        if (ausentes.length > 0) {
+            throw new Error(
+                _t('O template {tipo} não tem os ícones do launcher no caminho esperado ({caminho}), então o ícone do app não pode ser trocado. Recompile o template (workflow "Android Template Build").',
+                    { tipo: isApk ? 'APK' : 'AAB', caminho: `${resDir}${ausentes[0]}` })
+            );
+        }
         for (const [sufixo, bytes] of icones) {
             arquivos[`${resDir}${sufixo}`] = bytes;
             explicitos.add(`${resDir}${sufixo}`);
