@@ -89,7 +89,7 @@ export class ExportadorAndroid {
      * @param {{
      *   senha?: string,
      *   chaveTemporaria?: boolean,
-     *   modelo?: 'html'|'nativo',  // template WebView (padrão) ou nativo (experimental)
+     *   modelo?: 'html'|'nativo',  // template WebView (padrão) ou nativo
      *   htmlBytes?: Uint8Array,           // modelo 'html': index.html
      *   arquivosBase?: Map<string, Uint8Array>,  // modelo 'nativo': dados.json e config.json
      *   midias: Map<string, Uint8Array|Blob>,  // File/Blob recomendado: não é copiado para a memória
@@ -422,7 +422,7 @@ export class ExportadorAndroid {
             _t('Nome do App: {nome}', { nome: appName }),
             _t('Pacote: {pacote}', { pacote: packageName }),
             _t('Versão: {versao}', { versao: String(versionName) }),
-            ...(modelo === 'nativo' ? [_t('Modelo: App nativo (experimental, Android 6 ou mais novo)')] : []),
+            ...(modelo === 'nativo' ? [_t('Modelo: App nativo (Android 6 ou mais novo)')] : []),
             '',
             ...blocoPacoteMidia,
             ...blocoAssinatura,
