@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
 // Painel de Ajustes que sobe de baixo, como o #bottom-sheet-filtros do template HTML no celular:
@@ -59,7 +60,11 @@ fun PainelAjustes(
     var campo by remember { mutableStateOf(estado.filtroCampo) }
     var classe by remember { mutableStateOf(estado.filtroClasse) }
 
-    Folha("Ajustes", fechar, descricaoFechar = "Fechar ajustes", fundo = p.fundo, alturaMaxima = 0.86f) { fecharE ->
+    // .bottom-sheet: 86dvh, alça a 16px do topo, 12px até o primeiro grupo, 22px entre grupos, 28px embaixo
+    Folha(
+        "Ajustes", fechar, descricaoFechar = "Fechar ajustes", fundo = p.fundo, alturaMaxima = 0.86f,
+        alcaTopo = 16.dp, aposCabecalho = 12.dp, espacoItens = 22.dp, espacoFinal = 28.dp, cabecalhoFixo = false,
+    ) { fecharE ->
         Grupo("Filtros") {
             Seletor(campo, "Todos os campos semânticos", dic.campos, "Campo semântico") { campo = it }
             Seletor(classe, "Todas as classes", dic.classes, "Classe gramatical") { classe = it }
@@ -145,7 +150,7 @@ private fun LinhaCaixa(rotulo: String, marcado: Boolean, alternar: () -> Unit) {
     val forma = RoundedCornerShape(Raios.normal)
     Row(
         Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(forma).background(p.superficie).border(1.dp, p.borda, forma)
-            .toggleable(marcado, role = Role.Checkbox) { alternar() }.padding(horizontal = 16.dp, vertical = 14.dp),
+            .toggleable(marcado, role = Role.Checkbox) { alternar() }.padding(horizontal = 17.dp, vertical = 15.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -169,14 +174,19 @@ private fun Seletor(valor: String, padrao: String, opcoes: List<String>, descric
     val forma = RoundedCornerShape(50)
     Box {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(forma).background(p.superficie).border(1.dp, p.borda, forma)
+            Modifier.fillMaxWidth().clip(forma).background(p.superficie).border(1.dp, p.borda, forma)
                 .clickable(role = Role.DropdownList) { aberto = true }
                 .semantics { contentDescription = "$descricao: ${valor.ifEmpty { padrao }}" }
-                .padding(start = 16.dp, end = 14.dp),
+                // .filtro-select: padding 12px 40px 12px 16px, seta de 16px a 14px da direita, borda de 1px
+                .padding(start = 17.dp, end = 15.dp, top = 13.dp, bottom = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(valor.ifEmpty { padrao }, color = p.texto, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            Icone(Icones.Chevron, p.textoSecundario, 18.dp)
+            // No toque o HTML usa no mínimo 16px (max(16px, 0.875rem)), senão o iOS amplia a página
+            Text(
+                valor.ifEmpty { padrao }, color = p.texto, fontSize = 16.sp, lineHeight = 1.55.em, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+            )
+            Icone(Icones.Chevron, p.textoSecundario, 16.dp)
         }
         DropdownMenu(
             expanded = aberto, onDismissRequest = { aberto = false },

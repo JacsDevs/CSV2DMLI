@@ -17,10 +17,14 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
@@ -50,6 +54,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -143,9 +148,10 @@ fun PainelAcessibilidade(a11y: Acessibilidade, fechar: () -> Unit) {
         }
 
         // .painel-a11y-rodape
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Botao("Restaurar padrões", EstiloBotao.CONTORNO, Modifier.weight(1f)) { a11y.restaurar() }
-            Botao("Concluir", EstiloBotao.PRIMARIO, Modifier.weight(1f)) { concluir {} }
+        // Mesma altura nos dois (flex: stretch), mesmo quando "Restaurar padrões" quebra a linha
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Botao("Restaurar padrões", EstiloBotao.CONTORNO, Modifier.weight(1f).fillMaxHeight()) { a11y.restaurar() }
+            Botao("Concluir", EstiloBotao.PRIMARIO, Modifier.weight(1f).fillMaxHeight()) { concluir {} }
         }
     }
 }
@@ -163,7 +169,9 @@ private fun Grupo(rotulo: String, conteudo: @Composable ColumnScope.() -> Unit) 
 private fun Segmentos(conteudo: @Composable RowScope.() -> Unit) {
     val p = LocalPaleta.current
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(p.superficie2).padding(4.dp),
+        // Opções com a mesma altura, a da maior (align-items: stretch do .seg): com os "A" de
+        // tamanhos diferentes, a pílula ativa ficava presa no alto da faixa
+        Modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(RoundedCornerShape(50)).background(p.superficie2).padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         content = conteudo,
     )
@@ -177,14 +185,19 @@ private fun RowScope.Segmento(
 ) {
     val p = LocalPaleta.current
     Box(
-        Modifier.weight(pesoLargura).heightIn(min = 40.dp).clip(RoundedCornerShape(50))
+        Modifier.weight(pesoLargura).fillMaxHeight().heightIn(min = 40.dp).clip(RoundedCornerShape(50))
             .background(if (ativo) p.primaria else Color.Transparent)
             .selectable(ativo, role = Role.RadioButton, onClick = onClick)
             .semantics { contentDescription = descricao }
             .padding(horizontal = 8.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(texto, color = if (ativo) p.contraste else p.textoSecundario, fontSize = tamanho, fontWeight = peso, lineHeight = tamanho, maxLines = 1)
+        // line-height: 1 (.a11y-tamanhos): a linha ocupa só o tamanho da fonte; sem a altura fixa o
+        // Text usaria a altura natural da fonte (~1.17) e a faixa dos "A" ficaria 4 px mais alta
+        Text(
+            texto, color = if (ativo) p.contraste else p.textoSecundario, fontSize = tamanho, fontWeight = peso, lineHeight = tamanho, maxLines = 1,
+            modifier = Modifier.height(with(LocalDensity.current) { tamanho.toDp() }).wrapContentHeight(unbounded = true),
+        )
     }
 }
 

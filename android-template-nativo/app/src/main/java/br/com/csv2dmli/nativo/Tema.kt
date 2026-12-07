@@ -2,6 +2,7 @@ package br.com.csv2dmli.nativo
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -14,9 +15,12 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.em
@@ -61,14 +65,32 @@ object Raios {
 /**
  * Texto na língua do dicionário (--fonte-vernaculo do HTML: termo, transcrição, exemplos, frases,
  * termo do card): Noto Serif com latim, IPA e diacríticos combinantes, o mesmo recorte do HTML
- * (vendor/fonts/noto-serif). Fonte variável: cada peso é uma instância do eixo wght (API 26+).
+ * (vendor/fonts/noto-serif). Fonte variável: cada peso é uma instância do eixo wght (API 26+),
+ * pedida explicitamente; sem o eixo, todos os pesos saíam com o desenho regular.
  */
-val FonteVernaculo = FontFamily(
-    Font(R.font.noto_serif_vernaculo, FontWeight.Normal),
-    Font(R.font.noto_serif_vernaculo, FontWeight.Medium),
-    Font(R.font.noto_serif_vernaculo, FontWeight.SemiBold),
-    Font(R.font.noto_serif_vernaculo, FontWeight.Bold),
+@OptIn(ExperimentalTextApi::class)
+private fun pesoVernaculo(peso: FontWeight) = Font(
+    R.font.noto_serif_vernaculo, peso, FontStyle.Normal,
+    variationSettings = FontVariation.Settings(FontVariation.weight(peso.weight)),
 )
+
+val FonteVernaculo = FontFamily(
+    pesoVernaculo(FontWeight.Normal),
+    pesoVernaculo(FontWeight.Medium),
+    pesoVernaculo(FontWeight.SemiBold),
+    pesoVernaculo(FontWeight.Bold),
+)
+
+/** Estilos do Material sem o letter-spacing próprio dele (o CSS do HTML não usa). */
+private fun Typography.semEspacoLetras(): Typography {
+    fun TextStyle.z() = copy(letterSpacing = 0.em)
+    return Typography(
+        displayLarge.z(), displayMedium.z(), displaySmall.z(), headlineLarge.z(), headlineMedium.z(), headlineSmall.z(),
+        titleLarge.z(), titleMedium.z(), titleSmall.z(), bodyLarge.z(), bodyMedium.z(), bodySmall.z(),
+        labelLarge.z(), labelMedium.z(), labelSmall.z(),
+    )
+}
+private val TIPOGRAFIA = Typography().semEspacoLetras()
 
 private val PADRAO_CLARO = mapOf(
     "fundo" to 0xFFF5EAD8, "fundo2" to 0xFFEFE1C9, "superficie" to 0xFFFFFBF2, "superficie2" to 0xFFF7EEDA,
@@ -107,6 +129,13 @@ fun montarPaleta(config: Config, escuro: Boolean, altoContraste: Boolean = false
 }
 
 val LocalPaleta = staticCompositionLocalOf { montarPaleta(Config("", "", "", "", "", emptyList(), "", Cores(), Cores()), false) }
+
+/**
+ * Densidade da tela sem a escala do "Tamanho do texto". Janelas próprias (ModalBottomSheet) são
+ * criadas com ela: a do Material guarda a janela por densidade, e trocar o tamanho do texto com a
+ * folha aberta recriava a janela (a folha piscava, nova e antiga sobrepostas).
+ */
+val LocalDensidadeBase = staticCompositionLocalOf<Density?> { null }
 
 /** "Espaçamento de leitura" ligado (para textos fora do Compose, como a introdução em HTML). */
 val LocalEspacamento = compositionLocalOf { false }
@@ -156,16 +185,17 @@ fun TemaDicionario(config: Config, a11y: Acessibilidade, conteudo: @Composable (
         LocalPaleta provides p,
         LocalSemAnimacao provides semAnimacao,
         LocalEspacamento provides a11y.espacamento,
+        LocalDensidadeBase provides densidade,
         LocalDensity provides Density(densidade.density, densidade.fontScale * a11y.escala),
     ) {
-        MaterialTheme(colorScheme = esquema) {
+        MaterialTheme(colorScheme = esquema, typography = TIPOGRAFIA) {
             // Altura de linha do body do HTML (1.55, proporcional ao tamanho de cada texto) e, com
             // "Espaçamento de leitura", mais espaço entre linhas e letras (1.85 e 0.03em). Sempre o
             // mesmo ProvideTextStyle: trocar de ramo recriaria o conteúdo e perderia o estado das telas
             val estilo = LocalTextStyle.current
             ProvideTextStyle(
                 if (a11y.espacamento) estilo.merge(TextStyle(lineHeight = 1.85.em, letterSpacing = 0.03.em))
-                else estilo.merge(TextStyle(lineHeight = 1.55.em)),
+                else estilo.merge(TextStyle(lineHeight = 1.55.em, letterSpacing = 0.em)),
                 conteudo,
             )
         }

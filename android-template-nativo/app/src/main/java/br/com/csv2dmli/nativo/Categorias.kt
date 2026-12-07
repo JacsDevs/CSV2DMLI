@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Text
@@ -94,7 +93,7 @@ fun TelaCategorias(
         Row(
             Modifier.fillMaxWidth().background(p.superficie)
                 .drawBehind { drawLine(p.borda, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }
-                .statusBarsPadding().heightIn(min = 60.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+                .topoSeguro(12.dp).heightIn(min = 48.dp).padding(start = 16.dp, end = 16.dp, bottom = 13.dp), // 12px + a borda de 1px de baixo
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {

@@ -40,6 +40,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -67,13 +70,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.RectangleShape
@@ -83,12 +87,14 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
@@ -101,6 +107,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -413,11 +420,20 @@ private fun Cabecalho(config: Config, logo: ImageBitmap?, estado: EstadoPrincipa
     val sair = if (semAnimacao) ExitTransition.None else shrinkVertically(tween(dur, easing = EaseBarra), shrinkTowards = Alignment.Top) + fadeOut(tween(dur))
     // Com a barra fora da tela, a faixa da barra de status fica na cor do fundo (como no HTML)
     val faixa by animateColorAsState(if (estado.oculto) p.fundo else p.primaria, tween(dur), label = "faixa")
+    // padding-top: max(12px, env(safe-area-inset-top)): a faixa da barra de status já conta como
+    // a margem de cima; só o que faltar para 12 dp entra abaixo dela
+    val barraStatus = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val folgaTopo = (12.dp - barraStatus).coerceAtLeast(0.dp)
     Column(
         Modifier.fillMaxWidth().zIndexSombra(!estado.oculto).background(faixa).statusBarsPadding(),
     ) {
         AnimatedVisibility(visible = !estado.oculto, enter = entrar, exit = sair) {
-            Column(Modifier.background(p.primaria).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)) {
+            // border-bottom: 1px solid var(--cor-borda) do .topo-mobile
+            Column(
+                Modifier.background(p.primaria)
+                    .drawBehind { drawLine(p.borda, Offset(0f, size.height - 0.5.dp.toPx()), Offset(size.width, size.height - 0.5.dp.toPx()), 1.dp.toPx()) }
+                    .padding(start = 16.dp, end = 16.dp, top = folgaTopo, bottom = 12.dp),
+            ) {
                 AnimatedVisibility(visible = !estado.compacto, enter = entrar, exit = sair) {
                     LinhaMarca(config, logo, Modifier.padding(bottom = 12.dp))
                 }
@@ -463,22 +479,37 @@ private fun LinhaMarca(config: Config, logo: ImageBitmap?, modifier: Modifier) {
 private fun CampoBusca(estado: EstadoPrincipal) {
     val p = LocalPaleta.current
     val foco = LocalFocusManager.current
+    // Foco: anel de 3px na cor de acento por fora (.topo-mobile .campo-busca:focus-within)
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(50)).background(p.superficie)
-            .padding(start = 16.dp, end = 6.dp),
+        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .drawBehind {
+                if (estado.buscaFocada) {
+                    val anel = 3.dp.toPx()
+                    drawRoundRect(
+                        p.acento, Offset(-anel, -anel), Size(size.width + 2 * anel, size.height + 2 * anel),
+                        CornerRadius(size.height / 2 + anel),
+                    )
+                }
+            }
+            .clip(RoundedCornerShape(50)).background(p.superficie)
+            .padding(start = 17.dp, end = 7.dp, top = 5.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icone(Icones.Busca, p.textoSecundario, 18.dp)
         Box(Modifier.weight(1f).padding(vertical = 10.dp)) {
-            if (estado.busca.isEmpty()) {
-                Text("Buscar termo ou tradução…", color = p.textoSecundario.copy(alpha = 0.8f), fontSize = 16.sp, maxLines = 1)
-            }
+            // O placeholder fica sempre (invisível com texto): o BasicTextField de uma linha não
+            // aplica o line-height e a barra encolheria ao digitar
+            Text(
+                "Buscar termo ou tradução…", color = if (estado.busca.isEmpty()) p.textoSecundario.copy(alpha = 0.8f) else Color.Transparent,
+                fontSize = 16.sp, lineHeight = 1.55.em, maxLines = 1,
+                modifier = if (estado.busca.isEmpty()) Modifier else Modifier.clearAndSetSemantics {},
+            )
             BasicTextField(
                 value = estado.busca,
                 onValueChange = { estado.busca = it },
                 singleLine = true,
-                textStyle = TextStyle(color = p.texto, fontSize = 16.sp),
+                textStyle = TextStyle(color = p.texto, fontSize = 16.sp, lineHeight = 1.55.em),
                 cursorBrush = SolidColor(p.primaria),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { foco.clearFocus() }),
@@ -488,7 +519,7 @@ private fun CampoBusca(estado: EstadoPrincipal) {
         }
         if (estado.busca.isNotEmpty()) {
             Box(
-                Modifier.size(36.dp).clip(CircleShape).tocavel(0.94f, descricao = "Limpar busca") { estado.busca = "" },
+                Modifier.size(36.dp).tocavel(0.94f, descricao = "Limpar busca") { estado.busca = "" }.clip(CircleShape),
                 contentAlignment = Alignment.Center,
             ) { Icone(Icones.Fechar, p.textoSecundario, 18.dp) }
         }
@@ -509,8 +540,9 @@ private fun Ferramentas(estado: EstadoPrincipal, abrirAcessibilidade: () -> Unit
                 listOf(1 to Icones.Coluna1, 2 to Icones.Coluna2).forEach { (n, icone) ->
                     val ativo = estado.colunas == n
                     Box(
-                        Modifier.size(42.dp, 38.dp).clip(RoundedCornerShape(50)).background(if (ativo) p.contraste else Color.Transparent)
+                        Modifier.size(42.dp, 38.dp)
                             .tocavel(0.97f, descricao = if (n == 1) "1 coluna" else "2 colunas") { estado.mudarColunas(n) }
+                            .clip(RoundedCornerShape(50)).background(if (ativo) p.contraste else Color.Transparent)
                             .semantics { selected = ativo },
                         contentAlignment = Alignment.Center,
                     ) { Icone(icone, if (ativo) p.primaria else p.contraste, 20.dp, traco = 1.1f) }
@@ -520,9 +552,11 @@ private fun Ferramentas(estado: EstadoPrincipal, abrirAcessibilidade: () -> Unit
         // "Detalhes": classe gramatical e transcrição (chip-topo)
         val detalhes = estado.detalhes
         Row(
-            Modifier.height(44.dp).clip(RoundedCornerShape(50))
-                .then(if (detalhes) Modifier.background(p.contraste) else Modifier.border(1.dp, p.contraste.copy(alpha = 0.45f), RoundedCornerShape(50)))
+            Modifier.height(44.dp)
                 .tocavel(0.97f, descricao = "Mostrar classe gramatical e transcrição") { estado.alternarDetalhes() }
+                .clip(RoundedCornerShape(50))
+                .background(if (detalhes) p.contraste else Color.Transparent)
+                .border(1.dp, if (detalhes) Color.Transparent else p.contraste.copy(alpha = 0.45f), RoundedCornerShape(50))
                 .semantics { selected = detalhes }
                 .padding(start = 12.dp, end = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -542,8 +576,8 @@ private fun Ferramentas(estado: EstadoPrincipal, abrirAcessibilidade: () -> Unit
 private fun BotaoTopo(icone: DesenhoIcone, descricao: String, onClick: () -> Unit) {
     val p = LocalPaleta.current
     Box(
-        Modifier.size(44.dp).clip(CircleShape).background(p.contraste.copy(alpha = 0.16f))
-            .tocavel(0.94f, descricao = descricao, onClick = onClick),
+        Modifier.size(44.dp).tocavel(0.94f, descricao = descricao, onClick = onClick)
+            .clip(CircleShape).background(p.contraste.copy(alpha = 0.16f)),
         contentAlignment = Alignment.Center,
     ) { Icone(icone, p.contraste, 22.dp) }
 }
@@ -620,7 +654,8 @@ private fun Conteudo(
     // Campo grudado no topo e o subcampo que já passou por baixo dele ("Animais › Aves"),
     // como atualizarTitulosFixados() do HTML
     var alturaCampo by remember { mutableIntStateOf(0) }
-    val fixo by remember(grupos, indices) {
+    val densidade = LocalDensity.current
+    val fixo by remember(grupos, indices, densidade) {
         derivedStateOf {
             val lista = estado.lista
             val primeiro = lista.firstVisibleItemIndex
@@ -636,7 +671,12 @@ private fun Conteudo(
                 val linha = grupos.linhas[n]
                 if (linha is Linha.TituloCampo) break
                 val i = indices[n]
-                if (i >= primeiro && (posicoes[i] ?: Int.MAX_VALUE) >= alturaCampo) break
+                // No HTML conta o topo do próprio título (a margem fica fora): aqui o item inclui
+                // o padding de cima de TituloNivel, que é descontado
+                val folga = if (linha is Linha.Titulo) with(densidade) {
+                    ((if (linha.nivelVisual <= 1) 12.dp else 8.dp) + (if (estado.aba == Aba.LISTA) 0.dp else 12.dp)).roundToPx()
+                } else 0
+                if (i >= primeiro && (posicoes[i] ?: Int.MAX_VALUE) + folga > alturaCampo + with(densidade) { 1.dp.roundToPx() }) break
                 if (linha is Linha.Titulo) sub = linha
             }
             val nomes = sub?.caminho?.split('|')?.drop(1)?.filter { it.isNotEmpty() && it != "Geral" }.orEmpty()
@@ -644,9 +684,16 @@ private fun Conteudo(
         }
     }
 
+    // Nos cards, títulos e atalhos são itens da grade (.grid-container, gap 12px): o vão soma à
+    // margem de cada um. Na lista a grade vira bloco e não há vão
+    val vaoGrade = if (estado.aba == Aba.LISTA) 0.dp else 12.dp
     LazyColumn(
         state = estado.lista,
-        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 28.dp),
+        // O primeiro título de campo tem margin-top 4px (.grid-container > .cat-n0:first-child)
+        contentPadding = PaddingValues(
+            start = 14.dp, end = 14.dp, bottom = 28.dp,
+            top = 12.dp + if (grupos.linhas.firstOrNull() is Linha.TituloCampo) 4.dp else 0.dp,
+        ),
         modifier = Modifier.fillMaxSize(),
     ) {
         // Aviso de filtro ativo com "Limpar filtro" (.aviso-filtro)
@@ -680,7 +727,7 @@ private fun Conteudo(
             when (linha) {
                 is Linha.TituloCampo -> {
                     // margin-top 20 (o primeiro, 4) fora do título, para não sobrar faixa quando ele gruda
-                    if (n > 0) item(key = "esp:" + linha.caminho) { Spacer(Modifier.height(20.dp)) }
+                    if (n > 0) item(key = "esp:" + linha.caminho) { Spacer(Modifier.height(20.dp + vaoGrade)) }
                     stickyHeader(key = linha.chave) {
                         val atual = fixo?.takeIf { it.linha == n }
                         val destaque = estado.tituloDestacado?.takeIf { it.first == linha.caminho }
@@ -694,10 +741,10 @@ private fun Conteudo(
                         }
                     }
                 }
-                is Linha.Subcampos -> item(key = linha.chave) { AtalhosSubcampos(linha.itens, irParaCategoria) }
+                is Linha.Subcampos -> item(key = linha.chave) { AtalhosSubcampos(linha.itens, vaoGrade, irParaCategoria) }
                 is Linha.Titulo -> item(key = linha.chave) {
                     val destaque = estado.tituloDestacado?.takeIf { it.first == linha.caminho }
-                    TituloNivel(linha, destaque) { estado.alternarColapso(linha.caminho) }
+                    TituloNivel(linha, destaque, vaoGrade) { estado.alternarColapso(linha.caminho) }
                 }
                 is Linha.Itens -> item(key = linha.chave) {
                     if (estado.aba == Aba.LISTA) {
@@ -759,8 +806,8 @@ private fun AvisoFiltro(nome: String, limpar: () -> Unit) {
         )
         // .btn-limpar-filtro: pílula com borda na primária
         Row(
-            Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(50)).border(1.dp, p.primaria, RoundedCornerShape(50))
-                .tocavel(0.97f, descricao = "Limpar filtro", onClick = limpar).padding(horizontal = 14.dp),
+            Modifier.heightIn(min = 40.dp).tocavel(0.97f, descricao = "Limpar filtro", onClick = limpar)
+                .clip(RoundedCornerShape(50)).border(1.dp, p.primaria, RoundedCornerShape(50)).padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -804,13 +851,24 @@ private fun TituloCampo(
     val giro by animateFloatAsState(if (linha.colapsado) -90f else 0f, tween(duracao(200)), label = "seta")
     val opacidadeSeta by animateFloatAsState(if (fixado) 0f else 1f, tween(duracao(150)), label = "setaFixa")
     val brilho = intensidadeDestaque(destaque, 2400, 0.45f)
+    // Grudado, ganha só uma sombra curta embaixo (box-shadow: 0 10px 14px -12px), sem linha
+    val sombra by animateFloatAsState(if (fixado) 1f else 0f, tween(duracao(200)), label = "sombraCampo")
+    val corSombra = Color.Black.copy(alpha = if (p.escuro) 0.9f else 0.32f)
     Box(
-        Modifier.fillMaxWidth().onSizeChanged { medir(it.height) }
-            .shadow(if (fixado) 6.dp else 0.dp, RectangleShape, clip = false).background(p.fundo).padding(top = 8.dp),
+        Modifier.fillMaxWidth().sangriaLateral(SANGRIA_CAMPO).onSizeChanged { medir(it.height) }
+            .drawBehind {
+                if (sombra > 0f) {
+                    val altura = 7.dp.toPx()
+                    drawRect(
+                        Brush.verticalGradient(listOf(corSombra.copy(alpha = corSombra.alpha * 0.55f * sombra), Color.Transparent), size.height, size.height + altura),
+                        topLeft = Offset(0f, size.height), size = androidx.compose.ui.geometry.Size(size.width, altura),
+                    )
+                }
+            }
+            .background(p.fundo).padding(start = SANGRIA_CAMPO, end = SANGRIA_CAMPO, top = 8.dp),
     ) {
         Row(
             Modifier.fillMaxWidth()
-                .drawBehind { drawLine(if (linha.colapsado) p.bordaForte else p.borda, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }
                 .clip(RoundedCornerShape(Raios.normal)).background(p.primaria.copy(alpha = 0.16f * brilho))
                 .tocavel(1f, habilitado = !fixado, onClick = alternar)
                 .semantics { heading(); contentDescription = "${linha.nome}, ${linha.total} termos, ${if (linha.colapsado) "recolhido" else "expandido"}" }
@@ -820,14 +878,20 @@ private fun TituloCampo(
         ) {
             if (!fixado || opacidadeSeta > 0f) {
                 Box(
-                    Modifier.size(30.dp).alpha(opacidadeSeta).clip(CircleShape).background(p.primariaClara),
+                    Modifier.size(30.dp).opacidade(opacidadeSeta).clip(CircleShape).background(p.primariaClara),
                     contentAlignment = Alignment.Center,
-                ) { Icone(Icones.Chevron, p.primaria, 16.dp, Modifier.rotate(giro), traco = 1.4f) }
+                ) { Icone(Icones.Chevron, p.primaria, 16.dp, Modifier.girar(giro), traco = 1.4f) }
             }
             // Nome, subcampo atual (só grudado) e o contador colado ao nome
             Text(
                 linha.nome, color = p.texto, fontSize = 21.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp, lineHeight = 1.25.em,
                 maxLines = if (fixado) 1 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+            )
+            // A contagem fica colada ao nome principal, antes da trilha (como no HTML), para não
+            // parecer que se refere ao último subcampo
+            Text(
+                linha.total.toString(), color = p.primaria, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(p.primariaClara).padding(horizontal = 10.dp, vertical = 3.dp),
             )
             if (fixado && sub.isNotEmpty()) {
                 Text(
@@ -835,28 +899,38 @@ private fun TituloCampo(
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
                 )
             }
-            Text(
-                linha.total.toString(), color = p.primaria, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.clip(RoundedCornerShape(50)).background(p.primariaClara).padding(horizontal = 10.dp, vertical = 3.dp),
-            )
         }
     }
 }
 
+/** Margem lateral da lista, que o título do campo atravessa (--cat-sangria: 14px no celular). */
+private val SANGRIA_CAMPO = 14.dp
+
+/**
+ * Faz o item ocupar a largura toda da lista, por cima do contentPadding lateral (margin negativa
+ * do .cat-n0): grudado no topo, o fundo e a sombra vão de uma borda à outra da tela.
+ */
+private fun Modifier.sangriaLateral(sangria: androidx.compose.ui.unit.Dp): Modifier = layout { medivel, restricoes ->
+    val extra = (sangria * 2).roundToPx()
+    val largura = restricoes.maxWidth + extra
+    val p = medivel.measure(restricoes.copy(minWidth = largura, maxWidth = largura))
+    layout(restricoes.maxWidth, p.height) { p.place(-extra / 2, 0) }
+}
+
 /** Atalhos para os subcampos, abaixo do título do campo (.subcategorias-inline): rolam até eles. */
 @Composable
-private fun AtalhosSubcampos(itens: List<Pair<String, String>>, ir: (String) -> Unit) {
+private fun AtalhosSubcampos(itens: List<Pair<String, String>>, vaoGrade: Dp, ir: (String) -> Unit) {
     val p = LocalPaleta.current
     LazyRow(
-        Modifier.fillMaxWidth().padding(top = 4.dp),
+        Modifier.fillMaxWidth().padding(top = 4.dp + vaoGrade),
         contentPadding = PaddingValues(top = 2.dp, bottom = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items(itens, key = { it.second }) { (nome, caminho) ->
             Text(
                 nome, color = p.texto, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
-                modifier = Modifier.clip(RoundedCornerShape(50)).border(1.dp, p.bordaForte, RoundedCornerShape(50))
-                    .tocavel(0.97f) { ir(caminho) }.heightIn(min = 36.dp).padding(horizontal = 14.dp, vertical = 7.dp),
+                modifier = Modifier.tocavel(0.97f) { ir(caminho) }.clip(RoundedCornerShape(50)).border(1.dp, p.bordaForte, RoundedCornerShape(50))
+                    .heightIn(min = 36.dp).padding(horizontal = 14.dp, vertical = 7.dp),
             )
         }
     }
@@ -864,13 +938,13 @@ private fun AtalhosSubcampos(itens: List<Pair<String, String>>, ir: (String) -> 
 
 /** Níveis 1 (subcampo) e 2+ (rótulo com trilha "Pai › Filho"): .cat-n1 e .cat-n2. */
 @Composable
-private fun TituloNivel(linha: Linha.Titulo, destaque: Any?, alternar: () -> Unit) {
+private fun TituloNivel(linha: Linha.Titulo, destaque: Any?, vaoGrade: Dp, alternar: () -> Unit) {
     val p = LocalPaleta.current
     val giro by animateFloatAsState(if (linha.colapsado) -90f else 0f, tween(duracao(200)), label = "seta")
     val brilho = intensidadeDestaque(destaque, 2400, 0.45f)
     val n1 = linha.nivelVisual <= 1
     Row(
-        Modifier.fillMaxWidth().padding(top = if (n1) 12.dp else 8.dp)
+        Modifier.fillMaxWidth().padding(top = (if (n1) 12.dp else 8.dp) + vaoGrade)
             .clip(RoundedCornerShape(Raios.normal)).background(p.primaria.copy(alpha = 0.16f * brilho))
             .tocavel(1f, onClick = alternar)
             .semantics { heading() }.heightIn(min = 44.dp),
@@ -878,7 +952,7 @@ private fun TituloNivel(linha: Linha.Titulo, destaque: Any?, alternar: () -> Uni
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (n1) {
-            Icone(Icones.Chevron, p.primariaHover, 18.dp, Modifier.rotate(giro), traco = 1.2f)
+            Icone(Icones.Chevron, p.primariaHover, 18.dp, Modifier.girar(giro), traco = 1.2f)
             Text(
                 buildAnnotatedString {
                     if (linha.trilha.isNotEmpty()) append(linha.trilha.joinToString(" › ") + " › ")
@@ -888,7 +962,7 @@ private fun TituloNivel(linha: Linha.Titulo, destaque: Any?, alternar: () -> Uni
                 modifier = Modifier.weight(1f, fill = false),
             )
         } else {
-            Icone(Icones.Chevron, p.textoSecundario, 15.dp, Modifier.rotate(giro), traco = 1.45f)
+            Icone(Icones.Chevron, p.textoSecundario, 15.dp, Modifier.girar(giro), traco = 1.45f)
             Text(
                 buildAnnotatedString {
                     if (linha.trilha.isNotEmpty()) append(linha.trilha.joinToString(" › ") + " › ")
@@ -928,7 +1002,8 @@ private fun VerbeteLista(
     val p = LocalPaleta.current
     val brilho = intensidadeDestaque(destaque, 1600, 0.35f)
     Box(
-        Modifier.fillMaxWidth().padding(top = 20.dp)
+        // margin-bottom: 20px do .entrada_lexical (nada acima: o verbete encosta no título)
+        Modifier.fillMaxWidth().padding(bottom = 20.dp)
             .background(p.primaria.copy(alpha = 0.14f * brilho))
             .drawBehind { drawRect(p.primaria, size = size.copy(width = 3.dp.toPx())) },
     ) {
