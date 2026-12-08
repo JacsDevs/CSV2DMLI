@@ -4850,13 +4850,11 @@
         return opcao ? opcao.value : 'publicar';
     }
 
-    // App nativo: só o projeto carregado (sem HTML pronto) e sem capturas automáticas,
-    // que são feitas a partir do HTML e não mostrariam as telas nativas
-    let _apkCapturasAntesDoNativo = null;
+    // App nativo: só o projeto carregado (sem HTML pronto). As capturas valem para os dois
+    // tipos: a prévia de onde saem tem o mesmo visual do app nativo
     window.apkAtualizarModelo = function() {
         const nativo = apkModeloNativo();
         const swProjeto = document.getElementById('apkSwUsarProjeto');
-        const swCapturas = document.getElementById('apkSwCapturas');
         if (nativo && !swProjeto.checked) {
             swProjeto.checked = true;
             apkAtualizarFonteHtml();
@@ -4865,13 +4863,6 @@
         // No nativo a origem não é uma escolha: no lugar das opções, uma linha explica de onde vem o conteúdo
         document.getElementById('apkOrigemCampos').style.display = nativo ? 'none' : '';
         document.getElementById('apkOrigemNativoNota').style.display = nativo ? '' : 'none';
-        if (nativo && !swCapturas.disabled) {
-            _apkCapturasAntesDoNativo = swCapturas.checked;
-            swCapturas.checked = false;
-        } else if (!nativo && swCapturas.disabled && _apkCapturasAntesDoNativo !== null) {
-            swCapturas.checked = _apkCapturasAntesDoNativo;
-        }
-        swCapturas.disabled = nativo;
     };
 
     // Testar: sem chave, sem itens da loja e sem entrega em etapas (que só existe no AAB)
@@ -6545,7 +6536,7 @@
         const versionCode = parseVersionCode(versaoStr);
 
         const nativo = apkModeloNativo();
-        const gerarCapturas = !somenteApk && !nativo && document.getElementById('apkSwCapturas').checked;
+        const gerarCapturas = !somenteApk && document.getElementById('apkSwCapturas').checked;
         const usarProjeto = nativo || document.getElementById('apkSwUsarProjeto').checked;
         if (!usarProjeto && !_apkHtmlProntoArquivo) throw new Error(_t('HTML pronto não selecionado'));
 
