@@ -2,6 +2,7 @@ package br.com.csv2dmli.dicionario;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.webkit.ValueCallback;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -55,10 +56,25 @@ public class MainActivity extends Activity {
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
-        if (webView != null && webView.canGoBack()) {
-            webView.goBack();
-        } else {
+        if (webView == null) {
             super.onBackPressed();
+            return;
         }
+        // Primeiro a página: se houver janela aberta (verbete, imagem, painel...), o voltar só a
+        // fecha. Não dá para confiar só no histórico: o WebView pula entradas criadas sem toque
+        // do usuário. Páginas geradas antes desta função não a têm e caem no comportamento antigo.
+        webView.evaluateJavascript(
+                "(function(){try{return !!(window.csv2dmliVoltar && window.csv2dmliVoltar());}catch(e){return false;}})()",
+                new ValueCallback<String>() {
+                    @Override
+                    public void onReceiveValue(String fechouJanela) {
+                        if ("true".equals(fechouJanela)) return;
+                        if (webView.canGoBack()) {
+                            webView.goBack();
+                        } else {
+                            MainActivity.super.onBackPressed();
+                        }
+                    }
+                });
     }
 }
