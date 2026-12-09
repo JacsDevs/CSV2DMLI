@@ -371,7 +371,10 @@
         .app-bar {
             position: fixed;
             top: 0; left: 0; right: 0;
-            min-height: var(--app-bar-h);
+            /* Valor fixo, NUNCA var(--app-bar-h): essa variável é medida desta própria barra
+               (atualizarAlturaHeader). Usá-la aqui fazia a altura só crescer — ao girar o tablet
+               ou com uma medição antes do layout assentar, a barra não encolhia mais. */
+            min-height: 64px;
             background: var(--cor-primaria);
             border-bottom: 1px solid var(--cor-borda);
             color: var(--cor-primaria-contraste);
@@ -5027,6 +5030,90 @@
             return true;
         }
 
+        // ==============================================
+        // "VOLTAR" FECHA A JANELA ABERTA
+        // ==============================================
+        // Enquanto houver alguma janela/painel aberto, mantém UMA entrada extra no histórico.
+        // O "voltar" (botão do Android no WebView, ou do navegador) consome essa entrada e fecha
+        // a camada do topo, em vez de sair do app. Fechar pelo X/Esc/fundo devolve a entrada.
+        // As camadas são vigiadas pela classe (MutationObserver), então qualquer caminho que
+        // abra ou feche uma delas entra aqui sem precisar ser alterado.
+        // Registrado ANTES do popstate das relações (abaixo): quando trata o evento, para a
+        // propagação, e o "voltar" que fechou uma janela não mexe na rolagem da lista.
+        (function voltarFechaCamadas() {
+            const CHAVE = 'csv2dmliCamada';
+            const porId = (id) => document.getElementById(id);
+
+            // Da camada mais alta para a mais baixa; cada uma diz se está aberta e como fechar
+            function camadaDoTopo() {
+                if (videoOverlay.classList.contains('ativo')) return fecharModalVideoEntrada;
+                if (lightboxOverlay.classList.contains('ativo')) return () => fecharDialogo(lightboxOverlay);
+                const modais = Array.from(document.querySelectorAll('.modal-overlay.ativo'));
+                const outro = modais.find(m => m !== modalOverlay);
+                if (outro) return () => fecharModalGlobal(outro.id);
+                if (modais.length) return fecharModal;
+                if (porId('bottom-sheet-filtros')?.classList.contains('ativo')) return fecharBottomSheet;
+                if (porId('tela-categorias')?.classList.contains('ativo')) return fecharTelaCategorias;
+                if (porId('menu')?.classList.contains('menu-ativo')) return fecharMenu;
+                return null;
+            }
+
+            let guardaAtiva = false;   // a entrada extra está no topo do histórico
+            let ignorarPop = false;    // o próximo popstate é o nosso history.back()
+
+            function sincronizar() {
+                if (ignorarPop) return; // espera o history.back() pendente assentar
+                const aberta = !!camadaDoTopo();
+                try {
+                    if (aberta && !guardaAtiva) {
+                        history.pushState({ [CHAVE]: true }, '');
+                        guardaAtiva = true;
+                    } else if (!aberta && guardaAtiva) {
+                        guardaAtiva = false;
+                        ignorarPop = true;
+                        history.back();
+                    }
+                } catch (_) { /* histórico indisponível (ex.: sandbox): o voltar segue o padrão */ }
+            }
+
+            // Entrada extra que sobrou de um recarregamento: sem janela aberta, não deve existir
+            if (history.state && history.state[CHAVE]) {
+                try { history.replaceState(null, ''); } catch (_) {}
+            }
+
+            window.addEventListener('popstate', (e) => {
+                if (ignorarPop) {
+                    ignorarPop = false;
+                    e.stopImmediatePropagation();
+                    sincronizar(); // algo pode ter aberto enquanto o back() estava pendente
+                    return;
+                }
+                if (!guardaAtiva) return;
+                guardaAtiva = false;
+                e.stopImmediatePropagation();
+                const fechar = camadaDoTopo();
+                if (fechar) fechar();
+                // Se ainda sobrar camada aberta (ex.: imagem ampliada sobre o verbete),
+                // o observador recoloca a entrada para o próximo "voltar"
+            });
+
+            // Chamado pelo app Android (MainActivity.onBackPressed) ANTES de usar o histórico:
+            // o Chromium pula, no botão voltar, entradas criadas sem toque do usuário (a janela
+            // de informações que abre sozinha, ou a entrada recolocada depois de fechar a imagem
+            // ampliada), então só o histórico não basta no WebView. Devolve true se fechou algo.
+            window.csv2dmliVoltar = function () {
+                const fechar = camadaDoTopo();
+                if (!fechar) return false;
+                fechar();
+                return true;
+            };
+
+            const observador = new MutationObserver(sincronizar);
+            [videoOverlay, lightboxOverlay, porId('bottom-sheet-filtros'), porId('tela-categorias'), porId('menu'),
+                ...document.querySelectorAll('.modal-overlay')]
+                .forEach(el => { if (el) observador.observe(el, { attributes: true, attributeFilter: ['class'] }); });
+        })();
+
         window.addEventListener('popstate', (e) => {
             const estado = e.state && e.state.relLista;
             if (!estado || modoVisualizacao !== 'lista' || modalOverlay.classList.contains('ativo')) return;
@@ -5442,6 +5529,16 @@
         // ==============================================
         document.addEventListener("DOMContentLoaded", () => {
             atualizarAlturaHeader();
+            // Remede sempre que as barras mudam de tamanho, não só no "resize" da janela:
+            // a primeira medição pode vir antes de a fonte e o logo carregarem (ou, no WebView,
+            // antes de a largura final assentar), e o texto quebra em outra altura ao girar.
+            if ('ResizeObserver' in window) {
+                const observadorBarras = new ResizeObserver(() => atualizarAlturaHeader());
+                ['app-bar-header', 'topo-mobile'].forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) observadorBarras.observe(el);
+                });
+            }
             mostrarTelaConteudo();
             inicializarFiltrosMobile();
             window.addEventListener('resize', () => { const isMobile = window.innerWidth <= 768; if (isMobile !== mobileMode) { mobileMode = isMobile; if(isMobile){ mostrarTelaConteudo(); inicializarFiltrosMobile(); } else { mostrarTelaConteudo(); } } });
