@@ -365,10 +365,11 @@ export function gerarIndiceMidias(plano, midias) {
 /**
  * Analisa o tamanho do projeto sem ler o conteúdo dos arquivos.
  * @param {{ tamanhoHtml?: number, midias: Iterable<[string, { size?: number, length?: number }]>,
- *   entrega?: { etapas?: boolean, orcamento?: number, classificacao?: Map } }} projeto
- *   midias: pares [caminho no app, File|Blob|Uint8Array]; entrega: opções de planejarEntrega
+ *   entrega?: { etapas?: boolean, orcamento?: number, classificacao?: Map }, somenteApk?: boolean }} projeto
+ *   midias: pares [caminho no app, File|Blob|Uint8Array]; entrega: opções de planejarEntrega;
+ *   somenteApk: teste no celular, que gera só o APK (sem zip, AAB nem Google Play)
  */
-export function analisarTamanhoProjeto({ tamanhoHtml = 0, midias, entrega = {} }) {
+export function analisarTamanhoProjeto({ tamanhoHtml = 0, midias, entrega = {}, somenteApk = false }) {
     const porTipo = { audio: 0, foto: 0, video: 0, outros: 0 };
     const quantidade = { audio: 0, foto: 0, video: 0, outros: 0 };
     const lista = [];
@@ -398,33 +399,39 @@ export function analisarTamanhoProjeto({ tamanhoHtml = 0, midias, entrega = {} }
         if (ordem.indexOf(n) > ordem.indexOf(nivel)) nivel = n;
     };
 
-    if (zip > LIMITES.zip) {
+    // O arquivo entregue: no teste só o APK; ao publicar, o zip com o AAB e o APK
+    const arquivoFinal = somenteApk ? apk : zip;
+    if (arquivoFinal > LIMITES.zip) {
         elevar('bloqueio');
-        avisos.push({ nivel: 'bloqueio', texto:
-            _t('O zip final (AAB + APK) ficaria com cerca de {tamanho}, acima do limite de 4 GB do formato ZIP. Reduza ou comprima as mídias antes de gerar.', { tamanho: formatarTamanho(zip) }) });
+        avisos.push({ nivel: 'bloqueio', texto: somenteApk
+            ? _t('O APK ficaria com cerca de {tamanho}, acima do limite de 4 GB do formato ZIP. Reduza ou comprima as mídias antes de gerar.', { tamanho: formatarTamanho(apk) })
+            : _t('O zip final (AAB + APK) ficaria com cerca de {tamanho}, acima do limite de 4 GB do formato ZIP. Reduza ou comprima as mídias antes de gerar.', { tamanho: formatarTamanho(zip) }) });
     }
-    for (const aviso of plano.avisos) {
-        elevar(aviso.nivel);
-        avisos.push(aviso);
-    }
-    const pacotesInstalacao = plano.pacotes.filter(p => p.entrega === ENTREGA.INSTALACAO).length;
-    if (pacotesInstalacao > 0) {
-        elevar('info');
-        avisos.push({ nivel: 'info', texto:
-            (pacotesInstalacao > 1
-                ? _t('As mídias da instalação passam do limite do módulo base da Google Play (500 MB) e serão entregues em {n} pacotes de recursos (Play Asset Delivery, na instalação). Nenhuma ação necessária.', { n: String(pacotesInstalacao) })
-                : _t('As mídias da instalação passam do limite do módulo base da Google Play (500 MB) e serão entregues em um pacote de recursos (Play Asset Delivery, na instalação). Nenhuma ação necessária.')) });
-    }
-    if (planoTemEtapas(plano)) {
-        elevar('info');
-        avisos.push({ nivel: 'info', texto:
-            _t('Entrega em etapas: parte das mídias fica em pacotes baixados depois da instalação, pelo próprio app (Ajustes › Mídias offline). Só na versão da Google Play; o APK de instalação direta continua com tudo. Ao publicar, o Play Console pede a declaração de "serviço em primeiro plano" (veja o LEIA-ME).') });
-    }
-    const downloadInstalacao = plano.totais[ENTREGA.INSTALACAO];
-    if (downloadInstalacao > LIMITES.avisoDadosMoveis && zip <= LIMITES.zip) {
-        elevar('info');
-        avisos.push({ nivel: 'info', texto:
-            _t('Download de ~{tamanho} na instalação: a Google Play avisa quem for instalar por dados móveis (acima de 200 MB).', { tamanho: formatarTamanho(downloadInstalacao) }) });
+    // Plano de entrega, pacotes de recursos e avisos da Google Play: só existem no AAB
+    if (!somenteApk) {
+        for (const aviso of plano.avisos) {
+            elevar(aviso.nivel);
+            avisos.push(aviso);
+        }
+        const pacotesInstalacao = plano.pacotes.filter(p => p.entrega === ENTREGA.INSTALACAO).length;
+        if (pacotesInstalacao > 0) {
+            elevar('info');
+            avisos.push({ nivel: 'info', codigo: 'pacoteInstalacao', texto:
+                (pacotesInstalacao > 1
+                    ? _t('As mídias da instalação passam do limite do módulo base da Google Play (500 MB) e serão entregues em {n} pacotes de recursos (Play Asset Delivery, na instalação). Nenhuma ação necessária.', { n: String(pacotesInstalacao) })
+                    : _t('As mídias da instalação passam do limite do módulo base da Google Play (500 MB) e serão entregues em um pacote de recursos (Play Asset Delivery, na instalação). Nenhuma ação necessária.')) });
+        }
+        if (planoTemEtapas(plano)) {
+            elevar('info');
+            avisos.push({ nivel: 'info', codigo: 'etapas', texto:
+                _t('Entrega em etapas: parte das mídias fica em pacotes baixados depois da instalação, pelo próprio app (Ajustes › Mídias offline). Só na versão da Google Play; o APK de instalação direta continua com tudo. Ao publicar, o Play Console pede a declaração de "serviço em primeiro plano" (veja o LEIA-ME).') });
+        }
+        const downloadInstalacao = plano.totais[ENTREGA.INSTALACAO];
+        if (downloadInstalacao > LIMITES.avisoDadosMoveis && zip <= LIMITES.zip) {
+            elevar('info');
+            avisos.push({ nivel: 'info', codigo: 'dadosMoveis', texto:
+                _t('Download de ~{tamanho} na instalação: a Google Play avisa quem for instalar por dados móveis (acima de 200 MB).', { tamanho: formatarTamanho(downloadInstalacao) }) });
+        }
     }
     if (conteudo > LIMITES.geracaoPesada) {
         elevar('atencao');
@@ -438,8 +445,9 @@ export function analisarTamanhoProjeto({ tamanhoHtml = 0, midias, entrega = {} }
             _t('O arquivo "{arquivo}" tem {tamanho} e precisa caber inteiro na memória durante a assinatura. Considere comprimi-lo antes de gerar.', { arquivo: maior.caminho, tamanho: formatarTamanho(maior.tamanho) }) });
     }
     if (conteudo > 50 * MB) {
-        avisos.push({ nivel: 'info', texto:
-            _t('Espaço em disco: reserve pelo menos {tamanho} livres para salvar o zip (ele contém o AAB e o APK).', { tamanho: formatarTamanho(zip) }) });
+        avisos.push({ nivel: 'info', texto: somenteApk
+            ? _t('Espaço em disco: reserve pelo menos {tamanho} livres para salvar o APK.', { tamanho: formatarTamanho(apk) })
+            : _t('Espaço em disco: reserve pelo menos {tamanho} livres para salvar o zip (ele contém o AAB e o APK).', { tamanho: formatarTamanho(zip) }) });
     }
 
     return {

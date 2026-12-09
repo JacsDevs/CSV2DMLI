@@ -125,10 +125,12 @@
             padding: 16px; cursor: pointer;
             transition: border-color 0.2s, background 0.2s;
         }
-        .apk-icon-picker:hover { border-color: var(--primary); background: var(--primary-light); }
+        @media (hover: hover) and (pointer: fine) {
+            .apk-icon-picker:hover { border-color: var(--primary); background: var(--primary-light); }
+        }
 
         /* Cores do modal: tons com contraste AA sobre branco */
-        #modalAndroid, #apkTrocarChaveModal {
+        #modalAndroid, #apkTrocarChaveModal, #apkDialogo {
             --apk-texto-sec: #475569;
             --apk-borda: #cbd5e1;
             --apk-fundo-suave: #f8fafc;
@@ -136,13 +138,20 @@
             --apk-sucesso: #047857;
             --apk-erro: #b91c1c;
             --apk-atencao: #b45309;
+            /* Caixas de aviso (fundo, borda, texto): uma família só para todo o modal */
+            --apk-info-fundo: #eff6ff;     --apk-info-borda: #bfdbfe;     --apk-info-texto: #1e40af;
+            --apk-atencao-fundo: #fffbeb;  --apk-atencao-borda: #fcd34d;  --apk-atencao-texto: #78350f;
+            --apk-erro-fundo: #fef2f2;     --apk-erro-borda: #fca5a5;     --apk-erro-texto: #991b1b;
+            --apk-ok-fundo: #f0fdf4;       --apk-ok-borda: #86efac;       --apk-ok-texto: #14532d;
             color: var(--text-main);
+            -webkit-tap-highlight-color: transparent; /* o retorno ao toque vem do :active de cada controle */
         }
 
         .apk-wizard-box {
             position: relative;
             width: 92%; max-width: 1180px;
             height: 90vh;
+            height: 90dvh; /* no celular, acompanha a barra do navegador e mantém o rodapé visível */
             background: var(--bg-card);
             border-radius: var(--radius-lg);
             box-shadow: var(--shadow-lg);
@@ -167,6 +176,7 @@
         }
         .apk-form-col {
             overflow-y: auto;
+            overscroll-behavior: contain; /* a rolagem do formulário não passa para a página atrás */
             padding: 28px;
             min-width: 0;
         }
@@ -212,12 +222,18 @@
         .apk-form-section { display: flex; flex-direction: column; gap: 16px; }
         .apk-form-section + .apk-form-section { border-top: 1px solid var(--border-color); padding-top: 28px; }
         .apk-secao-titulo { margin: 0; padding: 0; border: 0; display: flex; align-items: center; gap: 10px; font-size: 1.06em; color: var(--text-main); }
-        .apk-secao-num {
+        /* Número da seção por contador: seções escondidas (display: none) não contam,
+           então a numeração continua seguida em Testar e quando não há mídias */
+        .apk-formulario { counter-reset: apk-secao; }
+        .apk-form-section > .apk-secao-titulo::before {
+            counter-increment: apk-secao;
+            content: counter(apk-secao);
             display: inline-flex; align-items: center; justify-content: center;
             width: 26px; height: 26px; flex-shrink: 0;
             background: var(--primary); color: #fff;
             border-radius: 50%; font-size: 13px; font-weight: 700;
         }
+        .apk-painel-compacto { padding: 16px; gap: 0; }
         .apk-secao-desc { margin: 0; font-size: 0.88em; color: var(--apk-texto-sec); line-height: 1.5; }
         .apk-texto-suave { color: var(--apk-texto-sec); font-size: 0.88em; margin: 0; }
         .apk-campos { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
@@ -235,7 +251,9 @@
             transition: border-color 0.15s, background 0.15s;
         }
         .apk-opcao-compacta { padding: 14px; gap: 10px; }
-        .apk-opcao:hover { border-color: var(--primary); }
+        @media (hover: hover) and (pointer: fine) {
+            .apk-opcao:hover { border-color: var(--primary); }
+        }
         .apk-opcao:has(input:checked) { border: 2px solid var(--primary); background: var(--apk-primario-suave); padding: 15px; }
         .apk-opcao-compacta:has(input:checked) { padding: 13px; }
         .apk-opcao:has(input:disabled) { opacity: 0.55; cursor: not-allowed; }
@@ -245,8 +263,6 @@
         }
         .apk-opcao b, .apk-check b { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 0.94em; color: var(--text-main); }
         .apk-opcao-desc { display: block; font-size: 0.85em; color: var(--apk-texto-sec); margin-top: 4px; line-height: 1.45; }
-        .apk-selo { font-size: 0.75em; font-weight: 700; color: #3a3166; background: var(--primary-light); padding: 2px 8px; border-radius: 999px; }
-        .apk-selo-teste { color: #92400e; background: #fef3c7; }
         .apk-radio-linha { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 0.92em; min-height: 32px; cursor: pointer; }
         .apk-radio-linha input { margin-top: 0; }
         .apk-check { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
@@ -269,9 +285,15 @@
             outline: none; transition: border-color 0.2s, box-shadow 0.2s;
             width: 100%; box-sizing: border-box;
         }
+        /* Telas de toque: 16px evita o zoom automático do iOS ao focar o campo */
+        @media (pointer: coarse) {
+            .apk-field input[type="text"], .apk-field input[type="password"], .apk-field input[type="number"], .apk-field select { font-size: 16px; }
+            .apk-input-mono { font-size: 16px !important; }
+        }
         .apk-field input:focus, .apk-field select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 20%, transparent); }
         .apk-field small { font-size: 0.82em; color: var(--apk-texto-sec); line-height: 1.45; }
         .apk-field small b { color: var(--text-main); }
+        .apk-field small.apk-dica-atencao { color: var(--apk-atencao-texto); font-weight: 600; }
         .apk-input-mono { font-family: 'JetBrains Mono', ui-monospace, monospace !important; font-size: 0.88em !important; color: #334155 !important; }
         .apk-input-unidade { display: flex; align-items: center; gap: 8px; }
         .apk-input-unidade input { max-width: 120px; }
@@ -316,7 +338,9 @@
             min-height: 104px; width: 100%; cursor: pointer;
             font-family: inherit; color: #334155; text-align: left;
         }
-        .apk-dropzone-botao:hover { border-color: var(--primary); background: var(--primary-light); }
+        @media (hover: hover) and (pointer: fine) {
+            .apk-dropzone-botao:hover { border-color: var(--primary); background: var(--primary-light); }
+        }
         .apk-dropzone-botao b { display: block; color: var(--text-main); }
         .apk-dropzone-texto { display: flex; align-items: center; gap: 12px; }
         .apk-dropzone-selecionado { display: flex; align-items: center; gap: 12px; text-align: left; }
@@ -331,19 +355,26 @@
         .apk-painel .apk-field input, .apk-painel .apk-field select { background-color: var(--bg-card); }
         .apk-aviso { display: flex; gap: 12px; padding: 14px 16px; border-radius: 10px; border: 1px solid; font-size: 0.88em; line-height: 1.5; }
         .apk-aviso svg { flex-shrink: 0; margin-top: 1px; }
-        .apk-aviso-atencao { background: #fffbeb; border-color: #fcd34d; color: #78350f; }
+        .apk-aviso-atencao { background: var(--apk-atencao-fundo); border-color: var(--apk-atencao-borda); color: var(--apk-atencao-texto); }
         .apk-chave-salva {
             display: flex; gap: 14px; align-items: center;
-            padding: 16px; background: #f0fdf4; border: 1px solid #86efac; border-radius: 12px;
-            color: #14532d; font-size: 0.92em;
+            padding: 16px; background: var(--apk-ok-fundo); border: 1px solid var(--apk-ok-borda); border-radius: 12px;
+            color: var(--apk-ok-texto); font-size: 0.92em;
         }
-        .apk-chave-salva svg { flex-shrink: 0; color: #166534; }
+        .apk-chave-salva svg { flex-shrink: 0; color: var(--apk-ok-texto); }
         .apk-chave-salva b { display: block; font-size: 1.04em; }
 
         /* Opções avançadas */
         .apk-avancado { border: 1px solid var(--border-color); border-radius: 12px; }
         .apk-avancado > summary { padding: 16px 18px; cursor: pointer; font-size: 0.96em; color: var(--text-main); }
         .apk-avancado-corpo { padding: 0 18px 18px; display: flex; flex-direction: column; gap: 18px; }
+        .apk-personalizar > summary { padding: 12px 16px; font-size: 0.92em; }
+        .apk-personalizar > .apk-avancado-corpo { padding: 0 16px 16px; gap: 12px; }
+        /* Campos obrigatórios: a marca é visual; o campo tem aria-required */
+        label.apk-obrigatorio::after { content: " *"; color: var(--apk-erro-texto); font-weight: 600; }
+        .apk-nota-obrigatorio { margin: 0 0 -8px; }
+        .apk-resumo-plano caption { caption-side: top; text-align: left; padding-bottom: 6px; color: var(--apk-texto-sec); }
+        .apk-resumo-tamanho .apk-pacote-id { color: var(--apk-texto-sec); font-size: 0.9em; }
 
         /* Botões do modal */
         .apk-acoes { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
@@ -354,33 +385,47 @@
             min-height: 44px; padding: 10px 18px;
             border-radius: 8px; border: 1px solid transparent;
             font-size: 0.92em; font-weight: 600; font-family: inherit;
-            cursor: pointer; transition: background 0.15s, border-color 0.15s, color 0.15s;
+            cursor: pointer; transition: background 0.15s, border-color 0.15s, color 0.15s, transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
+            touch-action: manipulation;
+            user-select: none; -webkit-user-select: none;
         }
         .apk-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+        /* Retorno ao pressionar (mouse e toque); sem movimento para quem pede menos animação */
+        @media (prefers-reduced-motion: no-preference) {
+            .apk-btn:active:not(:disabled) { transform: scale(0.97); }
+        }
         .apk-btn:focus-visible, .apk-btn-link:focus-visible, .apk-btn-icone:focus-visible {
             outline: 3px solid color-mix(in srgb, var(--primary) 35%, transparent); outline-offset: 2px;
         }
         .apk-btn-grande { font-size: 0.98em; padding: 12px 22px; }
         .apk-btn-pequeno { min-height: 36px; padding: 6px 12px; font-size: 0.84em; }
         .apk-btn-primario { background: var(--primary); color: #fff; }
-        .apk-btn-primario:hover:not(:disabled) { background: var(--primary-hover); }
         .apk-btn-secundario { background: var(--bg-card); color: var(--text-main); border-color: var(--apk-borda); }
-        .apk-btn-secundario:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); }
         .apk-btn-perigo { background: var(--bg-card); color: var(--apk-erro); border-color: var(--apk-erro); }
-        .apk-btn-perigo:hover:not(:disabled) { background: #fef2f2; }
         .apk-btn-link {
             min-height: 44px; padding: 8px; border: none; background: none;
             color: var(--apk-texto-sec); font-weight: 600; font-family: inherit; font-size: 0.92em;
-            text-decoration: underline; cursor: pointer;
+            text-decoration: underline; cursor: pointer; touch-action: manipulation;
         }
-        .apk-btn-link:hover { color: var(--primary); }
         .apk-btn-icone {
             width: 44px; height: 44px; flex-shrink: 0;
             display: flex; align-items: center; justify-content: center;
             background: none; border: none; border-radius: 8px;
-            color: var(--apk-texto-sec); cursor: pointer;
+            color: var(--apk-texto-sec); cursor: pointer; touch-action: manipulation;
         }
-        .apk-btn-icone:hover { background: var(--bg-secondary); color: var(--text-main); }
+        /* Hover só com mouse (no toque ele fica preso depois do toque); :active vale para os dois */
+        @media (hover: hover) and (pointer: fine) {
+            .apk-btn-primario:hover:not(:disabled) { background: var(--primary-hover); }
+            .apk-btn-secundario:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); }
+            .apk-btn-perigo:hover:not(:disabled) { background: var(--apk-erro-fundo); }
+            .apk-btn-link:hover { color: var(--primary); }
+            .apk-btn-icone:hover { background: var(--bg-secondary); color: var(--text-main); }
+        }
+        .apk-btn-primario:active:not(:disabled) { background: var(--primary-hover); }
+        .apk-btn-secundario:active:not(:disabled) { border-color: var(--primary); color: var(--primary); }
+        .apk-btn-perigo:active:not(:disabled) { background: var(--apk-erro-fundo); }
+        .apk-btn-link:active { color: var(--primary); }
+        .apk-btn-icone:active { background: var(--bg-secondary); color: var(--text-main); }
 
         /* Rodapé fixo com pendências */
         .apk-rodape {
@@ -431,8 +476,8 @@
         .apk-lista-arquivos li > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
         .apk-lista-arquivos b { display: block; color: var(--text-main); }
         .apk-lista-arquivos .apk-texto-suave { font-size: 0.95em; }
-        .apk-lista-arquivos .apk-item-chave { background: #fffbeb; color: #78350f; }
-        .apk-lista-arquivos .apk-item-chave b, .apk-lista-arquivos .apk-item-chave span { color: #78350f; }
+        .apk-lista-arquivos .apk-item-chave { background: var(--apk-atencao-fundo); color: var(--apk-atencao-texto); }
+        .apk-lista-arquivos .apk-item-chave b, .apk-lista-arquivos .apk-item-chave span { color: var(--apk-atencao-texto); }
         .apk-passos { margin: 0; padding-left: 22px; font-size: 0.92em; line-height: 1.6; color: #334155; }
         .apk-nota { padding: 12px 14px; background: var(--bg-secondary); border-radius: 10px; font-size: 0.88em; color: #334155; line-height: 1.5; }
         .apk-erro-tecnico {
@@ -452,6 +497,8 @@
         }
         .apk-dialogo h3 { margin: 0 0 6px; font-size: 1.06em; color: var(--text-main); }
         .apk-dialogo p { margin: 0; font-size: 0.92em; color: #334155; line-height: 1.5; }
+        .apk-dialogo .apk-dialogo-texto { white-space: pre-line; max-height: 50vh; overflow-y: auto; }
+        .apk-wizard-box:focus { outline: none; }
 
         /* Resumo de tamanho do projeto (antes de gerar o app) */
         .apk-resumo-tamanho { font-size: 0.88em; color: var(--apk-texto-sec); display: flex; flex-direction: column; gap: 8px; }
@@ -461,9 +508,10 @@
         .apk-resumo-grid { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--apk-texto-sec); }
         .apk-resumo-grid b { color: var(--text-main); }
         .apk-resumo-aviso { padding: 8px 10px; border-radius: 8px; border: 1px solid; }
-        .apk-resumo-aviso.info     { background: #eff6ff; border-color: #bfdbfe; color: #1e40af; }
-        .apk-resumo-aviso.atencao  { background: #fff7ed; border-color: #fdba74; color: #9a3412; }
-        .apk-resumo-aviso.bloqueio { background: #fef2f2; border-color: #fca5a5; color: #991b1b; }
+        .apk-resumo-aviso.info     { background: var(--apk-info-fundo); border-color: var(--apk-info-borda); color: var(--apk-info-texto); }
+        .apk-resumo-aviso.atencao  { background: var(--apk-atencao-fundo); border-color: var(--apk-atencao-borda); color: var(--apk-atencao-texto); }
+        .apk-resumo-aviso.ok       { background: var(--apk-ok-fundo); border-color: var(--apk-ok-borda); color: var(--apk-ok-texto); }
+        .apk-resumo-aviso.bloqueio { background: var(--apk-erro-fundo); border-color: var(--apk-erro-borda); color: var(--apk-erro-texto); }
         .apk-resumo-tamanho details { padding-left: 26px; }
         .apk-resumo-tamanho summary { cursor: pointer; color: var(--apk-texto-sec); }
         .apk-resumo-tamanho details > :not(summary) { margin-top: 8px; }
@@ -737,7 +785,7 @@
            RESPONSIVIDADE — SPLIT VIEW DO GERADOR DE APLICATIVO
         ===================================================== */
         @media (max-width: 900px) {
-            .apk-wizard-box { width: 95vw; height: 94vh; max-width: 95vw; }
+            .apk-wizard-box { width: 95vw; height: 94vh; height: 94dvh; max-width: 95vw; }
             .apk-wizard-main { grid-template-columns: 1fr; }
             .apk-preview-col { display: none; }
             .apk-preview-toggle-btn { display: inline-flex; }
@@ -1919,7 +1967,7 @@
      GERADOR DE APK / AAB  (split view: formulário + preview)
 ======================================================== -->
 <div class="apk-wizard-overlay" id="modalAndroid">
-  <div class="apk-wizard-box" role="dialog" aria-modal="true" aria-labelledby="apkTituloModal">
+  <div class="apk-wizard-box" role="dialog" aria-modal="true" aria-labelledby="apkTituloModal" tabindex="-1">
 
     <!-- Cabeçalho -->
     <div class="apk-wizard-header">
@@ -1941,6 +1989,8 @@
 
         <div id="apkFormulario" class="apk-formulario">
 
+          <p class="apk-texto-suave apk-nota-obrigatorio" data-i18n>Campos marcados com * são obrigatórios.</p>
+
           <!-- Objetivo: testar no celular (só APK, chave temporária) ou publicar (AAB + APK, chave própria) -->
           <fieldset class="apk-fieldset">
             <legend class="apk-legend-grande" data-i18n>O que você quer fazer?</legend>
@@ -1958,7 +2008,7 @@
 
           <!-- Seção: Seu aplicativo -->
           <section class="apk-form-section">
-            <h3 class="apk-secao-titulo" data-i18n><span class="apk-secao-num">1</span>Seu aplicativo</h3>
+            <h3 class="apk-secao-titulo" data-i18n>Seu aplicativo</h3>
             <div class="apk-app-grid">
               <div class="apk-field">
                 <span class="apk-label" id="apkIconeRotulo" data-i18n>Ícone do app</span>
@@ -1974,24 +2024,43 @@
               </div>
               <div class="apk-campos">
                 <div class="apk-field" id="apkFieldNomeApp">
-                  <label for="apkNomeApp" data-i18n>Nome do aplicativo</label>
-                  <input id="apkNomeApp" type="text" placeholder="Ex: Dicionário Mebêngôkre" aria-describedby="apkNomeAppDica" oninput="apkAtualizarPackageName(); apkAgendarPreviewLeve(); apkLimparErroCampo(this)" data-i18n-attr="placeholder">
+                  <label for="apkNomeApp" class="apk-obrigatorio" data-i18n>Nome do aplicativo</label>
+                  <input id="apkNomeApp" aria-required="true" type="text" placeholder="Ex: Dicionário Mebêngôkre" aria-describedby="apkNomeAppDica" oninput="apkAtualizarPackageName(); apkAgendarPreviewLeve(); apkLimparErroCampo(this)" data-i18n-attr="placeholder">
                   <small id="apkNomeAppDica" data-i18n>É o nome que aparece embaixo do ícone no celular e na loja.</small>
                   <div class="apk-field-error" role="alert" data-i18n>Informe o nome do aplicativo.</div>
                 </div>
-                <div class="apk-field apk-field-curto">
-                  <label for="apkVersao" data-i18n>Versão</label>
-                  <input id="apkVersao" type="text" value="1.0.0" placeholder="1.0.0" aria-describedby="apkVersaoDica">
+                <div class="apk-field apk-field-curto" id="apkFieldVersao">
+                  <label for="apkVersao" class="apk-obrigatorio" data-i18n>Versão</label>
+                  <input id="apkVersao" aria-required="true" type="text" value="1.0.0" placeholder="1.0.0" inputmode="decimal" aria-describedby="apkVersaoDica" oninput="apkAoEditarVersao(this)">
                   <small id="apkVersaoDica" data-i18n>Aumente a cada atualização enviada à loja.</small>
+                  <div class="apk-field-error" role="alert" data-i18n>Use números separados por ponto, como 1.0.0 (até 99 depois de cada ponto).</div>
                 </div>
               </div>
             </div>
           </section>
 
+          <!-- Seção: Tipo de aplicativo (vem antes do conteúdo: o nativo só usa o projeto aberto) -->
+          <section class="apk-form-section">
+            <h3 class="apk-secao-titulo" id="apkTituloTipo" data-i18n>Tipo de aplicativo</h3>
+            <fieldset class="apk-fieldset" aria-labelledby="apkTituloTipo">
+              <p class="apk-secao-desc" data-i18n>Os dois têm o mesmo visual e as mesmas funções. A escolha é sua.</p>
+              <div class="apk-opcoes-2">
+                <label class="apk-opcao apk-opcao-compacta">
+                  <input type="radio" name="apkModelo" value="html" checked onchange="apkAtualizarModelo()">
+                  <span><b data-i18n>WebView</b><span class="apk-opcao-desc" data-i18n>Feito com o HTML do dicionário exportado. Android 5 ou mais novo. Aceita também um HTML já exportado.</span></span>
+                </label>
+                <label class="apk-opcao apk-opcao-compacta">
+                  <input type="radio" name="apkModelo" value="nativo" onchange="apkAtualizarModelo()">
+                  <span><b data-i18n>Nativo</b><span class="apk-opcao-desc" data-i18n>Feito com os componentes do próprio Android. Android 6 ou mais novo. Usa o projeto aberto.</span></span>
+                </label>
+              </div>
+            </fieldset>
+          </section>
+
           <!-- Seção: Conteúdo -->
           <section class="apk-form-section">
-            <h3 class="apk-secao-titulo" data-i18n><span class="apk-secao-num">2</span>Conteúdo</h3>
-            <fieldset class="apk-fieldset">
+            <h3 class="apk-secao-titulo" data-i18n>Conteúdo</h3>
+            <fieldset class="apk-fieldset" id="apkOrigemCampos">
               <legend data-i18n>De onde vem o dicionário?</legend>
               <label class="apk-radio-linha" data-i18n><input type="radio" name="apkOrigem" id="apkSwUsarProjeto" value="projeto" checked onchange="apkAtualizarFonteHtml()">Do projeto aberto agora <span class="apk-texto-suave" id="apkOrigemProjetoDetalhe"></span></label>
               <label class="apk-radio-linha" data-i18n><input type="radio" name="apkOrigem" id="apkOrigemPronto" value="pronto" onchange="apkAtualizarFonteHtml()">De um HTML ou pasta já exportados</label>
@@ -2018,28 +2087,37 @@
               <input type="file" id="apkHtmlProntoInputArquivo" accept=".html" style="display:none" onchange="apkProcessarArquivosHtmlPronto(this.files)">
               <input type="file" id="apkHtmlProntoInputPasta" webkitdirectory style="display:none" onchange="apkProcessarArquivosHtmlPronto(this.files)">
             </div>
+            <p class="apk-texto-suave" id="apkOrigemNativoNota" style="display:none;" data-i18n>O app nativo é montado a partir do projeto aberto.</p>
+          </section>
 
-            <fieldset class="apk-fieldset">
-              <legend data-i18n>Tipo de aplicativo</legend>
-              <div class="apk-opcoes-2">
-                <label class="apk-opcao apk-opcao-compacta">
-                  <input type="radio" name="apkModelo" value="html" checked onchange="apkAtualizarModelo()">
-                  <span><b data-i18n>Padrão <span class="apk-selo" data-i18n>Recomendado</span></b><span class="apk-opcao-desc" data-i18n>Igual ao dicionário exportado. Funciona com seus templates.</span></span>
-                </label>
-                <label class="apk-opcao apk-opcao-compacta">
-                  <input type="radio" name="apkModelo" value="nativo" onchange="apkAtualizarModelo()">
-                  <span><b data-i18n>Nativo <span class="apk-selo apk-selo-teste" data-i18n>Em teste</span></b><span class="apk-opcao-desc" data-i18n>Telas próprias do Android (6 ou mais novo). Só com o projeto aberto, sem templates.</span></span>
-                </label>
+          <!-- Seção: Tamanho e download (resumo + Play Asset Delivery; some quando não há mídias) -->
+          <section class="apk-form-section" id="apkSecaoTamanho" style="display:none;">
+            <h3 class="apk-secao-titulo" data-i18n>Tamanho e download</h3>
+            <!-- Preenchido por apkAtualizarResumoTamanho -->
+            <div id="apkResumoTamanho" class="apk-resumo-tamanho" aria-live="polite"></div>
+            <!-- Ajuste opcional: o padrão é decidido sozinho em apkAtualizarResumoTamanho -->
+            <details id="apkEntregaEtapasCampos" class="apk-avancado apk-personalizar" style="display:none;">
+              <summary><b data-i18n>Personalizar o download</b></summary>
+              <div class="apk-avancado-corpo">
+              <label class="apk-check">
+                <input type="checkbox" id="apkSwEntregaEtapas" onchange="apkAoEscolherEntregaEtapas(this)">
+                <span><b data-i18n>Baixar mídias depois da instalação</b><span class="apk-opcao-desc" data-i18n>O app instala menor e baixa o restante das mídias depois, pelo próprio app (Ajustes › Mídias offline). Fica ligada sozinha quando a instalação passaria de 200 MB. Exige um passo extra no Play Console (veja o LEIA-ME).</span></span>
+              </label>
+              <div class="apk-field apk-field-curto apk-recuo" id="apkCampoOrcamento" style="display:none;">
+                <label for="apkOrcamentoInstalacao" data-i18n>Mídias na instalação (até)</label>
+                <div class="apk-input-unidade">
+                  <input type="number" id="apkOrcamentoInstalacao" value="200" min="10" max="4000" step="10" inputmode="numeric" onchange="apkAtualizarResumoTamanho()">
+                  <span data-i18n>MB</span>
+                </div>
+                <small data-i18n>Imagens e áudios entram na instalação até esse limite; o resto é baixado depois.</small>
               </div>
-            </fieldset>
-
-            <!-- Tamanho estimado e avisos (preenchido por apkAtualizarResumoTamanho) -->
-            <div id="apkResumoTamanho" class="apk-resumo-tamanho" style="display:none;"></div>
+              </div>
+            </details>
           </section>
 
           <!-- Seção: Chave de assinatura (só ao publicar) -->
           <section class="apk-form-section" id="apkKsBrowserSection">
-            <h3 class="apk-secao-titulo" data-i18n><span class="apk-secao-num">3</span>Chave de assinatura</h3>
+            <h3 class="apk-secao-titulo" data-i18n>Chave de assinatura</h3>
 
             <!-- Estado: chave salva neste computador -->
             <div id="apkKsBrHasKey" class="apk-campos" style="display:none;">
@@ -2051,8 +2129,8 @@
                 </div>
               </div>
               <div class="apk-field" id="apkFieldKsSenha">
-                <label for="apkKsBrSenha" data-i18n>Senha da chave</label>
-                <input id="apkKsBrSenha" type="password" autocomplete="current-password" aria-describedby="apkKsBrSenhaDica" oninput="apkLimparErroCampo(this)">
+                <label for="apkKsBrSenha" class="apk-obrigatorio" data-i18n>Senha da chave</label>
+                <input id="apkKsBrSenha" aria-required="true" type="password" autocomplete="current-password" aria-describedby="apkKsBrSenhaDica" oninput="apkLimparErroCampo(this)">
                 <small id="apkKsBrSenhaDica" data-i18n>A senha que você criou junto com a chave.</small>
                 <div class="apk-field-error" role="alert" data-i18n>Informe a senha da chave.</div>
               </div>
@@ -2086,13 +2164,13 @@
               <div id="apkKsBrFormCriar" class="apk-painel">
                 <div class="apk-grid-2">
                   <div class="apk-field" id="apkFieldNomeResponsavel">
-                    <label for="apkNomeResponsavel" data-i18n>Nome do responsável</label>
-                    <input id="apkNomeResponsavel" type="text" placeholder="Ex: Maria Souza" autocomplete="name" oninput="apkLimparErroCampo(this)" data-i18n-attr="placeholder">
+                    <label for="apkNomeResponsavel" class="apk-obrigatorio" data-i18n>Nome do responsável</label>
+                    <input id="apkNomeResponsavel" aria-required="true" type="text" placeholder="Ex: Maria Souza" autocomplete="name" oninput="apkLimparErroCampo(this)" data-i18n-attr="placeholder">
                     <div class="apk-field-error" role="alert" data-i18n>Informe o nome do responsável.</div>
                   </div>
                   <div class="apk-field" id="apkFieldOrganizacao">
-                    <label for="apkOrganizacao" data-i18n>Organização</label>
-                    <input id="apkOrganizacao" type="text" placeholder="Ex: Museu Goeldi" autocomplete="organization" oninput="apkAtualizarPackageName(); apkLimparErroCampo(this)" data-i18n-attr="placeholder">
+                    <label for="apkOrganizacao" class="apk-obrigatorio" data-i18n>Organização</label>
+                    <input id="apkOrganizacao" aria-required="true" type="text" placeholder="Ex: Museu Goeldi" autocomplete="organization" oninput="apkAtualizarPackageName(); apkLimparErroCampo(this)" data-i18n-attr="placeholder">
                     <div class="apk-field-error" role="alert" data-i18n>Informe a organização.</div>
                   </div>
                 </div>
@@ -2141,20 +2219,20 @@
                 </div>
                 <div class="apk-grid-2">
                   <div class="apk-field" id="apkFieldKsNovaSenha">
-                    <label for="apkKsBrNovaSenha" data-i18n>Crie uma senha</label>
-                    <input id="apkKsBrNovaSenha" type="password" autocomplete="new-password" aria-describedby="apkKsBrNovaSenhaDica" oninput="apkLimparErroCampo(this)">
+                    <label for="apkKsBrNovaSenha" class="apk-obrigatorio" data-i18n>Crie uma senha</label>
+                    <input id="apkKsBrNovaSenha" aria-required="true" type="password" autocomplete="new-password" aria-describedby="apkKsBrNovaSenhaDica" oninput="apkLimparErroCampo(this)">
                     <small id="apkKsBrNovaSenhaDica" data-i18n>Mínimo de 6 caracteres. Anote em local seguro.</small>
                     <div class="apk-field-error" role="alert" data-i18n>A senha precisa ter pelo menos 6 caracteres.</div>
                   </div>
                   <div class="apk-field" id="apkFieldKsNovaSenhaConfirm">
-                    <label for="apkKsBrNovaSenhaConfirm" data-i18n>Repita a senha</label>
-                    <input id="apkKsBrNovaSenhaConfirm" type="password" autocomplete="new-password" oninput="apkLimparErroCampo(this)">
+                    <label for="apkKsBrNovaSenhaConfirm" class="apk-obrigatorio" data-i18n>Repita a senha</label>
+                    <input id="apkKsBrNovaSenhaConfirm" aria-required="true" type="password" autocomplete="new-password" oninput="apkLimparErroCampo(this)">
                     <div class="apk-field-error" role="alert" data-i18n>As senhas não são iguais.</div>
                   </div>
                 </div>
                 <div class="apk-aviso apk-aviso-atencao">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"></path><path d="M12 10v5M12 18v.5"></path></svg>
-                  <span data-i18n="html"><b>Guarde a chave e a senha.</b> Uma cópia da chave vai junto no zip gerado. Se ela for perdida, não será possível atualizar o app na Google Play.</span>
+                  <span data-i18n="html"><b>Guarde a chave e a senha.</b> O zip gerado leva uma cópia da chave e a senha (no LEIA-ME): guarde-o como guardaria uma senha. Se a chave for perdida, não será possível atualizar o app na Google Play. A chave é criada e salva neste navegador ao clicar em Gerar e continua salva mesmo que a geração seja cancelada.</span>
                 </div>
               </div>
 
@@ -2170,8 +2248,8 @@
                   <input type="file" id="apkKsBrP12Input" accept=".p12,.pfx" style="display:none" onchange="apkKsBrSelecionarP12(this.files)">
                 </div>
                 <div class="apk-field" id="apkFieldKsImportSenha">
-                  <label for="apkKsBrImportSenha" data-i18n>Senha da chave</label>
-                  <input id="apkKsBrImportSenha" type="password" autocomplete="current-password" oninput="apkLimparErroCampo(this)">
+                  <label for="apkKsBrImportSenha" class="apk-obrigatorio" data-i18n>Senha da chave</label>
+                  <input id="apkKsBrImportSenha" aria-required="true" type="password" autocomplete="current-password" oninput="apkLimparErroCampo(this)">
                   <div class="apk-field-error" role="alert" data-i18n>Informe a senha da chave.</div>
                 </div>
                 <div class="apk-acoes apk-acoes-fim">
@@ -2183,31 +2261,18 @@
 
           <!-- Opções avançadas -->
           <details class="apk-avancado" id="apkAvancado">
-            <summary><b data-i18n>Opções avançadas</b> <span class="apk-texto-suave" data-i18n>— identificador, capturas de tela, entrega de mídias</span></summary>
+            <summary><b data-i18n>Opções avançadas</b> <span class="apk-texto-suave" data-i18n>— identificador do app, capturas de tela</span></summary>
             <div class="apk-avancado-corpo">
-              <div class="apk-field">
-                <label for="apkPackageName" data-i18n>Identificador do app</label>
-                <input id="apkPackageName" type="text" class="apk-input-mono" placeholder="com.organizacao.meu_dicionario" spellcheck="false" aria-describedby="apkPackageNameDica" oninput="apkMarcarPackageEditado()" data-i18n-attr="placeholder">
+              <div class="apk-field" id="apkFieldPackage">
+                <label for="apkPackageName" class="apk-obrigatorio" data-i18n>Identificador do app</label>
+                <input id="apkPackageName" aria-required="true" type="text" class="apk-input-mono" placeholder="com.organizacao.meu_dicionario" spellcheck="false" aria-describedby="apkPackageNameDica" oninput="apkMarcarPackageEditado(); apkLimparErroCampo(this)" data-i18n-attr="placeholder">
                 <small id="apkPackageNameDica" data-i18n="html">Criado a partir da organização e do nome. <b>Não pode mudar depois da primeira publicação</b> — só altere se souber o que está fazendo.</small>
+                <div class="apk-field-error" role="alert" data-i18n>Use partes separadas por ponto, cada uma começando com letra, como com.organizacao.dicionario.</div>
               </div>
               <label class="apk-check" id="apkLinhaCapturas">
                 <input type="checkbox" id="apkSwCapturas" checked>
                 <span><b data-i18n>Gerar capturas de tela para a loja</b><span class="apk-opcao-desc" data-i18n>2 de celular (1080×1920) e 1 de tablet (1920×1080), feitas a partir da prévia.</span></span>
               </label>
-              <div id="apkEntregaEtapasCampos">
-                <label class="apk-check">
-                  <input type="checkbox" id="apkSwEntregaEtapas" onchange="apkAtualizarEntregaEtapas()">
-                  <span><b data-i18n>Baixar mídias depois da instalação <span class="apk-selo apk-selo-teste" data-i18n>Em teste</span></b><span class="apk-opcao-desc" data-i18n>Para apps grandes: o app instala menor e baixa o restante das mídias depois, pelo próprio app (Ajustes › Mídias offline). Exige um passo extra no Play Console (veja o LEIA-ME).</span></span>
-                </label>
-                <div class="apk-field apk-field-curto apk-recuo" id="apkCampoOrcamento" style="display:none;">
-                  <label for="apkOrcamentoInstalacao" data-i18n>Mídias na instalação (até)</label>
-                  <div class="apk-input-unidade">
-                    <input type="number" id="apkOrcamentoInstalacao" value="200" min="10" max="4000" step="10" onchange="apkAtualizarResumoTamanho()">
-                    <span data-i18n>MB</span>
-                  </div>
-                  <small data-i18n>Imagens e áudios entram na instalação até esse limite; o resto é baixado depois.</small>
-                </div>
-              </div>
             </div>
           </details>
         </div><!-- /apkFormulario -->
@@ -2336,6 +2401,24 @@
     <div class="apk-acoes apk-acoes-fim">
       <button type="button" class="apk-btn apk-btn-primario" id="apkBtnManterChave" onclick="apkKsBrFecharTroca()" data-i18n>Manter a chave atual</button>
       <button type="button" class="apk-btn apk-btn-perigo" onclick="apkKsBrConfirmarTroca()" data-i18n>Trocar mesmo assim</button>
+    </div>
+  </div>
+</div>
+
+<!-- Diálogo do gerador de app (confirmações e avisos), no lugar de confirm()/alert() do navegador.
+     Fica acima do assistente e da troca de chave. Preenchido por apkDialogo(). -->
+<div class="apk-wizard-overlay" id="apkDialogo" style="z-index: calc(var(--z-modal-sobreposto) + 10);">
+  <div class="apk-dialogo" role="alertdialog" aria-modal="true" aria-labelledby="apkDialogoTitulo" aria-describedby="apkDialogoTexto">
+    <div class="apk-status-cabecalho">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--apk-atencao)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"></path><path d="M12 10v5M12 18v.5"></path></svg>
+      <div>
+        <h3 id="apkDialogoTitulo"></h3>
+        <p id="apkDialogoTexto" class="apk-dialogo-texto"></p>
+      </div>
+    </div>
+    <div class="apk-acoes apk-acoes-fim">
+      <button type="button" class="apk-btn apk-btn-secundario" id="apkDialogoCancelar"></button>
+      <button type="button" class="apk-btn apk-btn-primario" id="apkDialogoConfirmar"></button>
     </div>
   </div>
 </div>
@@ -4767,37 +4850,28 @@
         return opcao ? opcao.value : 'publicar';
     }
 
-    // App nativo: só o projeto carregado (sem HTML pronto) e sem capturas automáticas,
-    // que são feitas a partir do HTML e não mostrariam as telas nativas
-    let _apkCapturasAntesDoNativo = null;
+    // App nativo: só o projeto carregado (sem HTML pronto). As capturas valem para os dois
+    // tipos: a prévia de onde saem tem o mesmo visual do app nativo
     window.apkAtualizarModelo = function() {
         const nativo = apkModeloNativo();
         const swProjeto = document.getElementById('apkSwUsarProjeto');
-        const swCapturas = document.getElementById('apkSwCapturas');
         if (nativo && !swProjeto.checked) {
             swProjeto.checked = true;
             apkAtualizarFonteHtml();
         }
         document.getElementById('apkOrigemPronto').disabled = nativo;
-        if (nativo && !swCapturas.disabled) {
-            _apkCapturasAntesDoNativo = swCapturas.checked;
-            swCapturas.checked = false;
-        } else if (!nativo && swCapturas.disabled && _apkCapturasAntesDoNativo !== null) {
-            swCapturas.checked = _apkCapturasAntesDoNativo;
-        }
-        swCapturas.disabled = nativo;
-        const dica = document.querySelector('.apk-preview-hint');
-        if (dica) dica.textContent = nativo ? _t('Prévia aproximada (HTML): o app nativo tem telas próprias') : _t('Prévia');
+        // No nativo a origem não é uma escolha: no lugar das opções, uma linha explica de onde vem o conteúdo
+        document.getElementById('apkOrigemCampos').style.display = nativo ? 'none' : '';
+        document.getElementById('apkOrigemNativoNota').style.display = nativo ? '' : 'none';
     };
 
     // Testar: sem chave, sem itens da loja e sem entrega em etapas (que só existe no AAB)
     window.apkAtualizarObjetivo = function() {
         const publicar = apkObjetivo() === 'publicar';
-        const usarProjeto = document.getElementById('apkSwUsarProjeto').checked;
         document.getElementById('apkKsBrowserSection').style.display = publicar ? '' : 'none';
         document.getElementById('apkLinhaCapturas').style.display = publicar ? '' : 'none';
-        document.getElementById('apkEntregaEtapasCampos').style.display = publicar && usarProjeto ? '' : 'none';
         document.getElementById('apkBtnGerarLabel').textContent = publicar ? _t('Gerar para a Google Play') : _t('Gerar para testar');
+        apkAtualizarDicaVersao();
         apkAtualizarResumoTamanho();
         apkAtualizarPendencias();
     };
@@ -4808,10 +4882,17 @@
         apkAtualizarResumoTamanho();
     };
 
+    // "Baixar mídias depois da instalação": null = decidido sozinho pelo tamanho (ligada quando a
+    // instalação passaria de 200 MB); true/false = escolha do usuário, mantida até fechar o modal
+    let _apkEtapasEscolha = null;
+    window.apkAoEscolherEntregaEtapas = function(caixa) {
+        _apkEtapasEscolha = caixa.checked;
+        apkAtualizarEntregaEtapas();
+    };
+
     window.apkAtualizarFonteHtml = function() {
         const usarProjeto = document.getElementById('apkSwUsarProjeto').checked;
         document.getElementById('apkHtmlProntoFields').style.display = usarProjeto ? 'none' : '';
-        document.getElementById('apkEntregaEtapasCampos').style.display = usarProjeto && apkObjetivo() === 'publicar' ? '' : 'none';
         apkMarcarCampo('apkHtmlProntoFields', false);
         apkAtualizarResumoTamanho();
         apkAtualizarPendencias();
@@ -4925,19 +5006,23 @@
     }
 
     // Opções do plano de entrega (planejarEntrega): etapas só no modo projeto
-    function apkOpcoesEntrega(usarProjeto, midias) {
-        const etapas = usarProjeto && apkObjetivo() === 'publicar' && document.getElementById('apkSwEntregaEtapas').checked;
+    // Com etapasForcadas (true/false), calcula o plano com a opção nesse estado, sem olhar a caixa:
+    // o resumo compara os dois para decidir o padrão e mostrar a diferença
+    function apkOpcoesEntrega(usarProjeto, midias, etapasForcadas) {
+        const podeEtapas = usarProjeto && apkObjetivo() === 'publicar';
+        const etapas = podeEtapas && (etapasForcadas ?? document.getElementById('apkSwEntregaEtapas').checked);
         const mb = Number(document.getElementById('apkOrcamentoInstalacao').value);
         const orcamento = (Number.isFinite(mb) && mb > 0 ? mb : 200) * 1000 * 1000;
         return { etapas, orcamento, classificacao: etapas ? apkClassificarMidias(midias) : new Map() };
     }
 
-    async function apkAnalisarTamanho(usarProjeto) {
+    async function apkAnalisarTamanho(usarProjeto, { etapas } = {}) {
         const { analisarTamanhoProjeto } = await apkCarregarLimitesTamanho();
         // No modo projeto o HTML só existe depois de gerado; o peso dele é pequeno perto das mídias
         const tamanhoHtml = (!usarProjeto && _apkHtmlProntoArquivo) ? _apkHtmlProntoArquivo.size : 0;
         const midias = apkColetarMidias(usarProjeto);
-        return analisarTamanhoProjeto({ tamanhoHtml, midias, entrega: apkOpcoesEntrega(usarProjeto, midias) });
+        // Testar gera só o APK: o limite de 4 GB vale para ele, não para o zip com AAB + APK
+        return analisarTamanhoProjeto({ tamanhoHtml, midias, entrega: apkOpcoesEntrega(usarProjeto, midias, etapas), somenteApk: apkObjetivo() === 'testar' });
     }
 
     function apkEscaparHtml(texto) {
@@ -4962,61 +5047,165 @@
         const nomesEntrega = Object.fromEntries(colunas);
         const pacotes = plano.pacotes.length === 0 ? '' :
             `<details><summary>${_t('Pacotes de recursos ({n})', { n: plano.pacotes.length })}</summary><ol>${
-                plano.pacotes.map(p => `<li><code>${p.nome}</code> — ${apkEscaparHtml(_apkLimitesTamanho.rotuloExibicao(p))} — <b>${formatarTamanho(p.tamanho)}</b> · ${nomesEntrega[p.entrega]}</li>`).join('')
+                // O nome interno do pacote (o mesmo do AAB e do LEIA-ME) fica por último, em segundo plano
+                plano.pacotes.map(p => `<li>${apkEscaparHtml(_apkLimitesTamanho.rotuloExibicao(p))} — <b>${formatarTamanho(p.tamanho)}</b> · ${nomesEntrega[p.entrega]} <span class="apk-pacote-id">(${p.nome})</span></li>`).join('')
             }</ol></details>`;
         return `
             <table class="apk-resumo-plano">
-                <thead><tr>${colunas.map(([, rotulo]) => `<th>${rotulo}</th>`).join('')}</tr></thead>
+                <caption>${_t('Como o download é dividido')}</caption>
+                <thead><tr>${colunas.map(([, rotulo]) => `<th scope="col">${rotulo}</th>`).join('')}</tr></thead>
                 <tbody><tr>${celulas}</tr></tbody>
             </table>${pacotes}`;
     }
 
-    // Resumo de tamanho exibido antes de gerar: total por tipo, estimativas, avisos e maiores arquivos
+    // Resumo de tamanho e do download, exibido antes de gerar. Mostra o que a Google Play vai
+    // baixar na instalação e, quando faz diferença, o efeito de "Baixar mídias depois da instalação"
+    // (Play Asset Delivery). A seção inteira some quando não há mídias.
+    let _apkUltimaAnalise = null;   // { bloqueios } da análise exibida, para o rodapé de pendências
+    let _apkResumoSequencia = 0;    // descarta resultados de chamadas antigas que terminam depois
     window.apkAtualizarResumoTamanho = async function() {
+        const secao = document.getElementById('apkSecaoTamanho');
         const el = document.getElementById('apkResumoTamanho');
-        if (!el) return;
+        if (!el || !secao) return;
+        const sequencia = ++_apkResumoSequencia;
+        const esconder = () => {
+            if (sequencia !== _apkResumoSequencia) return;
+            secao.style.display = 'none';
+            _apkUltimaAnalise = null;
+            apkAtualizarPendencias();
+        };
         try {
             const usarProjeto = document.getElementById('apkSwUsarProjeto').checked;
-            if (!usarProjeto && !_apkHtmlProntoArquivo) { el.style.display = 'none'; return; }
-            const { formatarTamanho } = await apkCarregarLimitesTamanho();
-            const a = await apkAnalisarTamanho(usarProjeto);
-            if (a.totalMidias === 0) { el.style.display = 'none'; return; }
-
+            if (!usarProjeto && !_apkHtmlProntoArquivo) return esconder();
+            const { formatarTamanho, LIMITES, ENTREGA, planoTemEtapas } = await apkCarregarLimitesTamanho();
             const publicar = apkObjetivo() === 'publicar';
+            const podeEtapas = publicar && usarProjeto;
+            const caixaEtapas = document.getElementById('apkSwEntregaEtapas');
+
+            // Com a opção disponível, calcula o plano nos dois estados: o padrão é decidido pelo
+            // tamanho e o outro estado mostra a diferença
+            let a, alternativa = null, automatico = false;
+            if (podeEtapas) {
+                const sem = await apkAnalisarTamanho(usarProjeto, { etapas: false });
+                const com = await apkAnalisarTamanho(usarProjeto, { etapas: true });
+                if (sequencia !== _apkResumoSequencia) return;
+                const instalacaoSem = sem.plano.totais[ENTREGA.INSTALACAO];
+                const reduz = planoTemEtapas(com.plano) && com.plano.totais[ENTREGA.INSTALACAO] < instalacaoSem;
+                if (_apkEtapasEscolha === null) {
+                    automatico = true;
+                    caixaEtapas.checked = reduz && instalacaoSem > LIMITES.avisoDadosMoveis;
+                    document.getElementById('apkCampoOrcamento').style.display = caixaEtapas.checked ? '' : 'none';
+                }
+                a = caixaEtapas.checked ? com : sem;
+                alternativa = caixaEtapas.checked ? sem : (reduz ? com : null);
+            } else {
+                a = await apkAnalisarTamanho(usarProjeto);
+            }
+            if (sequencia !== _apkResumoSequencia) return;
+            if (a.totalMidias === 0) return esconder();
+
+            const etapasLigadas = podeEtapas && caixaEtapas.checked;
+            const tam = formatarTamanho;
+            const instalacao = a.plano.totais[ENTREGA.INSTALACAO];
+            const comEtapas = planoTemEtapas(a.plano);
+            // Desligada: quanto a instalação cairia ligando. Ligada: quanto seria sem ela
+            const ganhoSimulado = !etapasLigadas && alternativa ? alternativa.plano.totais[ENTREGA.INSTALACAO] : null;
+            const instalacaoSemEtapas = etapasLigadas && alternativa ? alternativa.plano.totais[ENTREGA.INSTALACAO] : null;
+            const instalacaoGrande = instalacao > LIMITES.avisoDadosMoveis;
+
             const tipos = [['foto', _t('imagens')], ['audio', _t('áudios')], ['video', _t('vídeos')], ['outros', _t('outros')]]
                 .filter(([t]) => a.quantidade[t] > 0)
-                .map(([t, rotulo]) => `${rotulo} ${formatarTamanho(a.porTipo[t])}`)
+                .map(([t, rotulo]) => `${rotulo} ${tam(a.porTipo[t])}`)
                 .join(' · ');
-            const avisos = a.avisos
-                .map(av => `<div class="apk-resumo-aviso ${av.nivel}">${apkEscaparHtml(av.texto)}</div>`)
-                .join('');
-            const plano = publicar ? apkMontarTabelaPlano(a.plano, formatarTamanho) : '';
+
+            // Linha principal: no AAB, o que se baixa ao instalar; no teste, o tamanho do APK
+            let principal;
+            if (!publicar) {
+                principal = _t('Tamanho do APK: <b>{tamanho}</b> ({tipos}). O APK de teste leva todas as mídias.', { tamanho: tam(a.estimativas.apk), tipos });
+            } else if (comEtapas) {
+                principal = _t('Download ao instalar: <b>{instalacao}</b> · App completo: <b>{total}</b> ({tipos})', { instalacao: tam(instalacao), total: tam(a.estimativas.aab), tipos });
+            } else {
+                principal = _t('Download ao instalar: <b>{instalacao}</b> ({tipos}). Tudo é baixado na instalação.', { instalacao: tam(instalacao), tipos });
+            }
+
+            // Retorno do Play Asset Delivery (os avisos "etapas" e "dadosMoveis" da análise entram aqui)
+            const caixas = [];
+            let cobreDadosMoveis = false;
+            if (publicar && comEtapas) {
+                const partes = [
+                    _t('Na instalação: <b>{tamanho}</b>', { tamanho: tam(instalacao) }),
+                    a.plano.totais[ENTREGA.SEGUIDA] > 0 ? _t('logo depois, automaticamente: <b>{tamanho}</b>', { tamanho: tam(a.plano.totais[ENTREGA.SEGUIDA]) }) : '',
+                    a.plano.totais[ENTREGA.DEMANDA] > 0 ? _t('quando o usuário pedir: <b>{tamanho}</b>', { tamanho: tam(a.plano.totais[ENTREGA.DEMANDA]) }) : '',
+                ].filter(Boolean).join(' · ');
+                const motivo = automatico && instalacaoSemEtapas !== null
+                    ? ` ${_t('Ligado sozinho porque, sem isso, quem instalar baixaria <b>{total}</b> de uma vez.', { total: tam(instalacaoSemEtapas) })}`
+                    : '';
+                caixas.push(['info', `${partes}.${motivo}<br>${_t('O app baixa o restante sozinho (Ajustes › Mídias offline). Ao publicar, o Play Console pede uma declaração de "serviço em primeiro plano"; o passo a passo está no LEIA-ME. Para ver o download em partes funcionando, use o teste interno da Google Play: o APK de instalação direta já tem todas as mídias.')}`]);
+            } else if (etapasLigadas) {
+                caixas.push(['ok', _t('Tudo coube no limite de {limite} da instalação: nada será baixado depois, e o passo extra no Play Console não é necessário.', { limite: tam(a.plano.orcamento) })]);
+            } else if (publicar && instalacaoGrande && ganhoSimulado !== null && ganhoSimulado < instalacao) {
+                cobreDadosMoveis = true;
+                // Só acontece quando o usuário desmarcou a opção (o padrão seria ligá-la)
+                caixas.push(['atencao', _t('Todo o app (<b>{instalacao}</b>) será baixado na instalação, e a Google Play avisa quem usa dados móveis (acima de 200 MB). Com "Baixar mídias depois da instalação", a instalação cairia para cerca de <b>{reduzido}</b>.', { instalacao: tam(instalacao), reduzido: tam(ganhoSimulado) })]);
+            } else if (publicar && instalacaoGrande && !usarProjeto) {
+                cobreDadosMoveis = true;
+                caixas.push(['info', _t('Quem instalar vai baixar <b>{instalacao}</b> de uma vez, e a Google Play avisa quem usa dados móveis (acima de 200 MB). Baixar parte das mídias depois só é possível gerando a partir do projeto aberto.', { instalacao: tam(instalacao) })]);
+            }
+            // Avisos da análise que já aparecem acima (no teste, a análise nem gera os da Google Play)
+            const omitir = new Set(['etapas']);
+            if (cobreDadosMoveis) omitir.add('dadosMoveis');
+            const avisos = [
+                ...caixas.map(([nivel, html]) => `<div class="apk-resumo-aviso ${nivel}">${html}</div>`),
+                ...a.avisos
+                    .filter(av => !omitir.has(av.codigo))
+                    .map(av => `<div class="apk-resumo-aviso ${av.nivel}">${apkEscaparHtml(av.texto)}</div>`),
+            ].join('');
+            // Explicação curta do download em partes, quando ele está em jogo
+            const saibaMais = publicar && (comEtapas || ganhoSimulado !== null || a.plano.pacotes.length > 0)
+                ? `<details>
+                    <summary>${_t('Como funciona o download em partes?')}</summary>
+                    <p class="apk-secao-desc">${_t('Apps grandes demoram a instalar e assustam quem usa dados móveis. A Google Play permite entregar o app em partes: o essencial vem na instalação e o restante das mídias é baixado depois, pelo próprio app. O conteúdo é o mesmo; muda só quando cada parte chega ao celular.')}</p>
+                  </details>`
+                : '';
+
+            // A opção só aparece quando muda alguma coisa (ou se já estiver marcada)
+            document.getElementById('apkEntregaEtapasCampos').style.display =
+                podeEtapas && (etapasLigadas || ganhoSimulado !== null) ? '' : 'none';
+
+            const plano = publicar ? apkMontarTabelaPlano(a.plano, tam) : '';
             const maiores = a.maiores.length > 1
                 ? `<div>${_t('Maiores arquivos (comprimi-los reduz o app com menos esforço):')}<ol>${
-                    a.maiores.map(m => `<li>${apkEscaparHtml(m.caminho)} — <b>${formatarTamanho(m.tamanho)}</b></li>`).join('')
+                    a.maiores.map(m => `<li>${apkEscaparHtml(m.caminho)} — <b>${tam(m.tamanho)}</b></li>`).join('')
                   }</ol></div>`
                 : '';
             const estimativas = publicar
-                ? `<span>AAB ≈ <b>${formatarTamanho(a.estimativas.aab)}</b></span>
-                   <span>APK ≈ <b>${formatarTamanho(a.estimativas.apk)}</b></span>
-                   <span>${_t('Zip final')} ≈ <b>${formatarTamanho(a.estimativas.zip)}</b></span>`
-                : `<span>APK ≈ <b>${formatarTamanho(a.estimativas.apk)}</b></span>`;
+                ? `<span>AAB ≈ <b>${tam(a.estimativas.aab)}</b></span>
+                   <span>APK ≈ <b>${tam(a.estimativas.apk)}</b></span>
+                   <span>${_t('Zip final')} ≈ <b>${tam(a.estimativas.zip)}</b></span>`
+                : `<span>APK ≈ <b>${tam(a.estimativas.apk)}</b></span>`;
 
             el.innerHTML = `
                 <div class="apk-resumo-linha">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8v.5"></path></svg>
-                    <span>${_t('Tamanho estimado do app: <b>{tamanho}</b> ({tipos})', { tamanho: formatarTamanho(publicar ? a.estimativas.aab : a.estimativas.apk), tipos })}</span>
+                    <span>${principal}</span>
                 </div>
                 ${avisos}
+                ${saibaMais}
                 <details>
                     <summary>${_t('Ver detalhes do tamanho')}</summary>
                     <div class="apk-resumo-grid">${estimativas}</div>
                     ${plano}${maiores}
                 </details>`;
-            el.style.display = 'block';
+            secao.style.display = '';
+            _apkUltimaAnalise = {
+                bloqueios: a.avisos.filter(av => av.nivel === 'bloqueio'),
+                // Tamanho do que o usuário recebe, para o resumo do rodapé
+                tamanhoFinal: tam(publicar ? a.estimativas.zip : a.estimativas.apk),
+            };
+            apkAtualizarPendencias();
         } catch (e) {
             console.warn('Não foi possível calcular o resumo de tamanho:', e);
-            el.style.display = 'none';
+            esconder();
         }
     };
 
@@ -5033,7 +5222,7 @@
             // Um único arquivo solto — precisa ser um .html
             const arq = arquivos[0];
             if (arquivos.length > 1 || !/\.html?$/i.test(arq.name)) {
-                alert(_t('Selecione um único arquivo .html, ou arraste uma pasta contendo o html e as mídias.'));
+                apkMarcarCampo('apkHtmlProntoFields', true, _t('Selecione um único arquivo .html, ou arraste uma pasta contendo o html e as mídias.'));
                 return;
             }
             _apkHtmlProntoArquivo = arq;
@@ -5047,7 +5236,7 @@
         // Pasta: localizar o .html e classificar o resto em audio/imagem/video
         const arquivoHtml = arquivos.find(a => /\.html?$/i.test(a.name));
         if (!arquivoHtml) {
-            alert(_t('Nenhum arquivo .html foi encontrado na pasta selecionada.'));
+            apkMarcarCampo('apkHtmlProntoFields', true, _t('Nenhum arquivo .html foi encontrado na pasta selecionada.'));
             return;
         }
 
@@ -5084,11 +5273,32 @@
         el.closest('.apk-field')?.classList.remove('invalid');
     };
 
+    // Versão "N", "N.N" ou "N.N.N". Depois de cada ponto, até 99: parseVersionCode soma as
+    // partes como maior×10000 + menor×100 + correção, e 100 passaria para a parte de cima
+    // ("1.0.100" daria o mesmo código de "1.1.0").
+    function apkVersaoValida(versao) {
+        return /^\d{1,5}(\.\d{1,2}){0,2}$/.test(versao);
+    }
+
+    // Identificador Android: duas partes ou mais separadas por ponto, cada uma começando com letra.
+    // Um identificador já usado em uma geração anterior (neste computador) é aceito como está.
+    function apkPackageValido(pacote) {
+        return /^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/.test(pacote)
+            || apkLerArmazenado(APK_PREFIXO_ULTIMA_VERSAO + pacote) !== null;
+    }
+
+    window.apkAoEditarVersao = function(input) {
+        apkLimparErroCampo(input);
+        apkAtualizarDicaVersao();
+    };
+
     // "Falta preencher" no rodapé: atualizado a cada digitação/escolha no modal
     function apkListarPendencias() {
         const valor = (id) => document.getElementById(id).value.trim();
         const pendencias = [];
         if (!valor('apkNomeApp')) pendencias.push([_t('nome do aplicativo'), 'apkNomeApp']);
+        if (!apkVersaoValida(valor('apkVersao'))) pendencias.push([_t('versão'), 'apkVersao']);
+        if (!apkPackageValido(valor('apkPackageName'))) pendencias.push([_t('identificador do app'), 'apkPackageName']);
         if (!document.getElementById('apkSwUsarProjeto').checked && !_apkHtmlProntoArquivo) {
             pendencias.push([_t('arquivo .html'), 'apkHtmlProntoPicker']);
         }
@@ -5114,26 +5324,48 @@
         const el = document.getElementById('apkPendencias');
         if (!el) return;
         const pendencias = apkListarPendencias();
+        // Limite que impede a geração (ex.: zip acima de 4 GB), calculado pelo resumo de tamanho
+        const bloqueado = !!(_apkUltimaAnalise && _apkUltimaAnalise.bloqueios.length > 0);
         el.textContent = '';
-        if (pendencias.length === 0) {
-            el.innerHTML = `<span class="apk-pendencias-ok">${_t('Tudo pronto para gerar.')}</span>`;
+        if (pendencias.length === 0 && !bloqueado) {
+            const tamanho = _apkUltimaAnalise && _apkUltimaAnalise.tamanhoFinal;
+            const resumo = apkObjetivo() === 'publicar'
+                ? (tamanho
+                    ? _t('Você vai receber um zip de cerca de {tamanho} com o AAB (para a Google Play), o APK (para instalar direto), a chave e o LEIA-ME.', { tamanho })
+                    : _t('Você vai receber um zip com o AAB (para a Google Play), o APK (para instalar direto), a chave e o LEIA-ME.'))
+                : (tamanho
+                    ? _t('Você vai receber o APK para instalar no celular, com cerca de {tamanho}.', { tamanho })
+                    : _t('Você vai receber o APK para instalar no celular.'));
+            el.innerHTML = `<span class="apk-pendencias-ok">${_t('Tudo pronto.')}</span> ${apkEscaparHtml(resumo)}`;
             return;
         }
+        const link = (rotulo, alvoId) => {
+            const botao = document.createElement('button');
+            botao.type = 'button';
+            botao.className = 'apk-btn-link';
+            botao.textContent = rotulo;
+            botao.addEventListener('click', () => apkFocarCampo(alvoId));
+            return botao;
+        };
+        if (bloqueado) {
+            el.append(_t('Não é possível gerar:') + ' ', link(_t('o app passa do limite de tamanho'), 'apkSecaoTamanho'));
+            if (pendencias.length > 0) el.append(' · ');
+        }
+        if (pendencias.length === 0) return;
         el.append(_t('Falta preencher:') + ' ');
         pendencias.forEach(([rotulo, alvoId], i) => {
             if (i > 0) el.append(' · ');
-            const link = document.createElement('button');
-            link.type = 'button';
-            link.className = 'apk-btn-link';
-            link.textContent = rotulo;
-            link.addEventListener('click', () => apkFocarCampo(alvoId));
-            el.append(link);
+            el.append(link(rotulo, alvoId));
         });
     };
 
+    // Rola até o campo (abrindo "Opções avançadas", se ele estiver lá dentro) e põe o foco nele
     function apkFocarCampo(id) {
         const alvo = document.getElementById(id);
         if (!alvo) return;
+        const detalhes = alvo.closest('details');
+        if (detalhes) detalhes.open = true;
+        if (!alvo.matches('input, button, select, textarea, [tabindex]')) alvo.setAttribute('tabindex', '-1');
         alvo.scrollIntoView({ behavior: 'smooth', block: 'center' });
         alvo.focus({ preventScroll: true });
     }
@@ -5470,7 +5702,9 @@
             .normalize('NFD').replace(/[̀-ͯ]/g, '')
             .replace(/[^a-z0-9]/g, '_')
             .replace(/_+/g, '_')
-            .replace(/^_|_$/g, '') || 'app';
+            .replace(/^_|_$/g, '')
+            // Cada parte do identificador Android precisa começar com letra ("3M" vira "app_3m")
+            .replace(/^(?=[0-9])/, 'app_') || 'app';
     }
 
     // Organização usada no identificador: a digitada para a chave nova, senão a da chave salva
@@ -5612,11 +5846,16 @@
         const focarPrimeiro = () => {
             const campo = primeiroInvalidoId && document.getElementById(primeiroInvalidoId);
             if (!campo) return;
+            const detalhes = campo.closest('details');
+            if (detalhes) detalhes.open = true;
             campo.scrollIntoView({ behavior: 'smooth', block: 'center' });
             campo.querySelector('input, button')?.focus({ preventScroll: true });
         };
 
         marcar('apkFieldNomeApp', !document.getElementById('apkNomeApp').value.trim());
+        marcar('apkFieldVersao', !apkVersaoValida(document.getElementById('apkVersao').value.trim()));
+        apkAtualizarPackageName();
+        marcar('apkFieldPackage', !apkPackageValido(document.getElementById('apkPackageName').value.trim()));
         marcar('apkHtmlProntoFields', !document.getElementById('apkSwUsarProjeto').checked && !_apkHtmlProntoArquivo);
 
         if (apkObjetivo() === 'publicar') {
@@ -5659,12 +5898,23 @@
         document.getElementById('apkFormActions').style.display = 'none';
         document.getElementById('apkStatusInline').style.display = 'block';
         document.getElementById('apkFormCol').scrollTop = 0;
+        // O botão Gerar some junto com o formulário: o foco vai para o título do progresso
+        apkFocarTitulo('apkProcessando');
+    }
+
+    // Põe o foco no título de uma tela de status (gerando, erro), para o leitor de tela anunciá-la
+    function apkFocarTitulo(idTela) {
+        const titulo = document.querySelector(`#${idTela} .apk-status-titulo`);
+        if (!titulo) return;
+        titulo.setAttribute('tabindex', '-1');
+        titulo.focus();
     }
 
     window.apkVoltarFormulario = function() {
         document.getElementById('apkFormulario').style.display = '';
         document.getElementById('apkFormActions').style.display = '';
         document.getElementById('apkStatusInline').style.display = 'none';
+        if (apkCamadaAberta() === document.getElementById('modalAndroid')) document.getElementById('apkBtnGerar').focus();
     };
 
     let _apkGerando = false;
@@ -5675,10 +5925,32 @@
         btn.classList.add('loading');
         btn.disabled = true;
         try {
-            if (!(await apkValidarFormulario())) return;
-        } catch (err) {
-            alert(_t('Não foi possível preparar a chave de assinatura: {erro}', { erro: err && err.message ? err.message : err }));
-            return;
+            // Limites de tamanho antes de tudo: um bloqueio aparece em "Tamanho e download" e no
+            // rodapé, sem abrir a tela de erro. Se a análise falhar, a geração a refaz e mostra o erro.
+            const usarProjeto = apkModeloNativo() || document.getElementById('apkSwUsarProjeto').checked;
+            // O resumo aplica na caixa "Baixar mídias depois" o padrão decidido pelo tamanho
+            await apkAtualizarResumoTamanho();
+            const analise = await apkAnalisarTamanho(usarProjeto).catch(() => null);
+            if (analise && analise.avisos.some(a => a.nivel === 'bloqueio')) {
+                apkFocarCampo('apkSecaoTamanho');
+                return;
+            }
+            try {
+                if (!(await apkValidarFormulario())) return;
+            } catch (err) {
+                await apkAvisar(_t('Chave de assinatura'), _t('Não foi possível preparar a chave de assinatura: {erro}', { erro: err && err.message ? err.message : err }));
+                return;
+            }
+            // Itens que o Play Console recusaria: o usuário decide antes de esperar a geração
+            const recusas = apkObjetivo() === 'publicar' && analise ? analise.avisos.filter(a => a.recusaPlay) : [];
+            if (recusas.length > 0 && !(await apkConfirmar({
+                titulo: _t('A Google Play vai recusar este AAB'),
+                texto: recusas.map(a => a.texto).join('\n\n'),
+                confirmar: _t('Gerar mesmo assim'),
+                cancelar: _t('Voltar e ajustar'),
+            }))) {
+                return;
+            }
         } finally {
             btn.classList.remove('loading');
             btn.disabled = false;
@@ -5712,6 +5984,7 @@
             document.getElementById('apkErroMsg').textContent        = erro.tecnico;
             document.getElementById('apkProcessando').style.display = 'none';
             document.getElementById('apkErro').style.display        = '';
+            apkFocarTitulo('apkErro');
         } finally {
             _apkControleGeracao = null;
             _apkGerando = false;
@@ -5788,8 +6061,90 @@
         return !!(window.__TAURI__ && window.__TAURI__.core);
     }
 
+    // ---- Diálogo próprio do gerador (no lugar de confirm()/alert()) ----
+    // Resolve true em "confirmar" e false em "cancelar" ou Esc. O foco vai para a opção segura
+    // (cancelar, quando existe) e volta ao elemento anterior ao fechar.
+    let _apkDialogoResolver = null;
+    function apkDialogo({ titulo, texto, confirmar, cancelar = null, perigo = false }) {
+        if (_apkDialogoResolver) _apkDialogoResolver(false);
+        const camada = document.getElementById('apkDialogo');
+        const btnConfirmar = document.getElementById('apkDialogoConfirmar');
+        const btnCancelar = document.getElementById('apkDialogoCancelar');
+        const anterior = document.activeElement;
+        document.getElementById('apkDialogoTitulo').textContent = titulo;
+        document.getElementById('apkDialogoTexto').textContent = texto;
+        btnConfirmar.textContent = confirmar;
+        btnConfirmar.className = `apk-btn ${perigo ? 'apk-btn-perigo' : 'apk-btn-primario'}`;
+        btnCancelar.textContent = cancelar || '';
+        btnCancelar.style.display = cancelar ? '' : 'none';
+        return new Promise(resolve => {
+            _apkDialogoResolver = (resposta) => {
+                _apkDialogoResolver = null;
+                camada.style.display = 'none';
+                if (anterior && anterior.isConnected && anterior.getClientRects().length > 0) anterior.focus();
+                resolve(resposta);
+            };
+            camada.style.display = 'flex';
+            (cancelar ? btnCancelar : btnConfirmar).focus();
+        });
+    }
+    const apkConfirmar = (opcoes) => apkDialogo(opcoes);
+    const apkAvisar = (titulo, texto) => apkDialogo({ titulo, texto, confirmar: _t('Entendi') });
+    document.getElementById('apkDialogoConfirmar').addEventListener('click', () => _apkDialogoResolver && _apkDialogoResolver(true));
+    document.getElementById('apkDialogoCancelar').addEventListener('click', () => _apkDialogoResolver && _apkDialogoResolver(false));
+
+    // ---- Teclado no assistente: Esc fecha a camada de cima e Tab não sai dela ----
+    const APK_CAMADAS = ['apkDialogo', 'apkTrocarChaveModal', 'modalAndroid'];   // da mais alta para a mais baixa
+    const APK_FOCAVEIS = 'a[href], button, input, select, textarea, summary, iframe, [tabindex]:not([tabindex="-1"])';
+    let _apkFocoAntes = null;   // elemento que abriu o assistente (o foco volta para ele ao fechar)
+
+    function apkCamadaAberta() {
+        for (const id of APK_CAMADAS) {
+            const el = document.getElementById(id);
+            if (el && el.style.display === 'flex') return el;
+        }
+        return null;
+    }
+
+    function apkFocaveis(camada) {
+        return [...camada.querySelectorAll(APK_FOCAVEIS)]
+            .filter(el => !el.disabled && el.getClientRects().length > 0);
+    }
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape' && e.key !== 'Tab') return;
+        const camada = apkCamadaAberta();
+        if (!camada) return;
+        // Editores de ícone e de logo (<dialog> nativo) cuidam do próprio teclado
+        if (document.querySelector('dialog[open]')) return;
+        // Carregamento global por cima (ex.: criando a chave): nada de fechar nem de sair dele
+        const carregando = document.getElementById('globalLoader');
+        if (carregando && carregando.style.display === 'flex') { e.preventDefault(); return; }
+
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            if (camada.id === 'apkDialogo') { if (_apkDialogoResolver) _apkDialogoResolver(false); }
+            else if (camada.id === 'apkTrocarChaveModal') apkKsBrFecharTroca();
+            else if (camada.querySelector('.apk-wizard-box.apk-preview-mobile-open')) apkTogglePreviewMobile(false);
+            // Durante a validação e a geração, Esc não cancela nada: para isso há os botões
+            else if (!_apkGerando) fecharModalAndroid();
+            return;
+        }
+
+        const focaveis = apkFocaveis(camada);
+        if (focaveis.length === 0) { e.preventDefault(); return; }
+        const primeiro = focaveis[0];
+        const ultimo = focaveis[focaveis.length - 1];
+        const ativo = document.activeElement;
+        if (!camada.contains(ativo)) { e.preventDefault(); primeiro.focus(); }
+        // Shift+Tab no primeiro controle, ou na própria caixa (onde o foco fica ao abrir), vai para o último
+        else if (e.shiftKey && (ativo === primeiro || ativo === camada.querySelector('.apk-wizard-box'))) { e.preventDefault(); ultimo.focus(); }
+        else if (!e.shiftKey && ativo === ultimo) { e.preventDefault(); primeiro.focus(); }
+    });
+
     window.abrirModalAndroid = async function() {
         if (!window.exportador) return alert(_t('Exportador não inicializado!'));
+        _apkFocoAntes = document.activeElement;
 
         // Pré-carrega o ícone do app já definido (icone.png da pasta importada ou escolhido
         // antes neste modal). O logo do projeto não entra aqui: só é sugerido (apkIconeUsarLogo).
@@ -5824,6 +6179,8 @@
             stats && stats.entradas ? _t('— {n} entrada(s)', { n: String(stats.entradas) }) : '';
         apkAtualizarModelo();
         apkLimparSelecaoHtmlPronto();
+        _apkEtapasEscolha = null;
+        document.getElementById('apkEntregaEtapasCampos').open = false;
         apkAtualizarEntregaEtapas();
 
         // Dados do responsável usados na última geração (mesmo computador)
@@ -5844,6 +6201,7 @@
 
         document.querySelector('#modalAndroid .apk-wizard-box')?.classList.remove('apk-preview-mobile-open');
         document.getElementById('modalAndroid').style.display = 'flex';
+        document.querySelector('#modalAndroid .apk-wizard-box').focus();
         requestAnimationFrame(apkAtualizarEscalaPreview);
 
         apkGerarPreviewCompleto();
@@ -5877,12 +6235,21 @@
         apkGravarArmazenado(APK_CHAVE_DADOS_RESPONSAVEL, JSON.stringify(dados));
     }
 
+    // Dica da versão: lembra a última gerada com este identificador e avisa, ao publicar, quando
+    // a nova não é maior (a Google Play recusa uma atualização com código de versão igual ou menor)
     function apkAtualizarDicaVersao() {
         const pacote = document.getElementById('apkPackageName').value.trim();
         const ultima = pacote ? apkLerArmazenado(APK_PREFIXO_ULTIMA_VERSAO + pacote) : null;
-        document.getElementById('apkVersaoDica').textContent = ultima
-            ? _t('Última gerada: {versao}. Aumente a cada atualização.', { versao: ultima })
-            : _t('Aumente a cada atualização enviada à loja.');
+        const dica = document.getElementById('apkVersaoDica');
+        const atual = document.getElementById('apkVersao').value.trim();
+        const naoAumentou = !!ultima && apkObjetivo() === 'publicar' && apkVersaoValida(atual)
+            && parseVersionCode(atual) <= parseVersionCode(ultima);
+        dica.classList.toggle('apk-dica-atencao', naoAumentou);
+        dica.textContent = !ultima
+            ? _t('Aumente a cada atualização enviada à loja.')
+            : naoAumentou
+                ? _t('Última gerada: {versao}. Para enviar como atualização à Google Play, use uma versão maior.', { versao: ultima })
+                : _t('Última gerada: {versao}. Aumente a cada atualização.', { versao: ultima });
     }
 
     // ---- Salvamento do arquivo gerado (botão "Salvar" da tela de conclusão) ----
@@ -5936,15 +6303,22 @@
         }
     };
 
-    window.fecharModalAndroid = function() {
-        if (_apkZipGerado && !_apkZipGerado.salvo
-            && !confirm(_t('O aplicativo gerado ainda não foi salvo e será descartado. Fechar mesmo assim?'))) {
+    window.fecharModalAndroid = async function() {
+        if (_apkZipGerado && !_apkZipGerado.salvo && !(await apkConfirmar({
+            titulo: _t('Descartar o aplicativo gerado?'),
+            texto: _t('O aplicativo gerado ainda não foi salvo. Se fechar agora, ele será descartado.'),
+            confirmar: _t('Descartar'),
+            cancelar: _t('Voltar para salvar'),
+            perigo: true,
+        }))) {
             return;
         }
         if (_apkControleGeracao) apkCancelarGeracao();
         apkDefinirZipGerado(null, null);
         document.getElementById('modalAndroid').style.display = 'none';
         apkLimparPreview();
+        if (_apkFocoAntes && _apkFocoAntes.isConnected) _apkFocoAntes.focus();
+        _apkFocoAntes = null;
     };
 
     // ========================================================
@@ -6103,7 +6477,9 @@
         }
     };
 
+    let _apkFocoAntesTroca = null;
     window.apkKsBrAbrirTroca = function() {
+        _apkFocoAntesTroca = document.activeElement;
         document.getElementById('apkTrocarChaveBackup').checked = true;
         document.getElementById('apkTrocarChaveSenha').value = document.getElementById('apkKsBrSenha').value;
         apkMarcarCampo('apkFieldTrocarSenha', false);
@@ -6115,6 +6491,12 @@
     window.apkKsBrFecharTroca = function() {
         document.getElementById('apkTrocarChaveModal').style.display = 'none';
         document.getElementById('apkTrocarChaveSenha').value = '';
+        // Volta para "Usar outra chave…"; se a chave foi trocada, esse botão sumiu e o foco vai para a nova escolha
+        const volta = _apkFocoAntesTroca && _apkFocoAntesTroca.isConnected && _apkFocoAntesTroca.getClientRects().length > 0
+            ? _apkFocoAntesTroca
+            : document.querySelector('input[name="apkKsOrigem"]:checked');
+        if (volta) volta.focus();
+        _apkFocoAntesTroca = null;
     };
 
     // Apaga a chave salva (depois do backup, se marcado) e volta para "criar ou importar"
@@ -6127,13 +6509,14 @@
             const exp = await _getExportador();
             await exp.deletarChave();
         } catch (e) {
-            alert(_t('Não foi possível trocar a chave: {erro}', { erro: e && e.message ? e.message : e }));
+            await apkAvisar(_t('Chave de assinatura'), _t('Não foi possível trocar a chave: {erro}', { erro: e && e.message ? e.message : e }));
             return;
         }
-        apkKsBrFecharTroca();
         document.getElementById('apkKsBrSenha').value = '';
         await apkKsBrAtualizarEstado();
         apkAtualizarPackageName();
+        // Fecha só agora: "Usar outra chave…" já sumiu e o foco vai para a escolha de criar ou importar
+        apkKsBrFecharTroca();
     };
 
     document.getElementById('apkTrocarChaveBackup').addEventListener('change', (e) => {
@@ -6153,7 +6536,7 @@
         const versionCode = parseVersionCode(versaoStr);
 
         const nativo = apkModeloNativo();
-        const gerarCapturas = !somenteApk && !nativo && document.getElementById('apkSwCapturas').checked;
+        const gerarCapturas = !somenteApk && document.getElementById('apkSwCapturas').checked;
         const usarProjeto = nativo || document.getElementById('apkSwUsarProjeto').checked;
         if (!usarProjeto && !_apkHtmlProntoArquivo) throw new Error(_t('HTML pronto não selecionado'));
 
@@ -6170,11 +6553,7 @@
         const analise = await apkAnalisarTamanho(usarProjeto);
         const bloqueios = analise.avisos.filter(a => a.nivel === 'bloqueio');
         if (bloqueios.length > 0) throw new Error(bloqueios.map(a => a.texto).join('\n\n'));
-        const recusasPlay = somenteApk ? [] : analise.avisos.filter(a => a.recusaPlay);
-        if (recusasPlay.length > 0 && !confirm(
-            recusasPlay.map(a => a.texto).join('\n\n') + '\n\n' + _t('Deseja gerar mesmo assim?'))) {
-            throw apkErroCancelamento();
-        }
+        // A recusa do Play Console já foi confirmada pelo usuário em apkGerarAplicativo
 
         const etapas = [
             ['apkPS1', _t('Preparando o conteúdo')],
@@ -6311,8 +6690,14 @@
             const itensLoja = arquivosGerados.capturas.length + (arquivosGerados.iconeLoja ? 1 : 0);
             const planoGerado = arquivosGerados.plano;
             const pacotesEtapas = planoGerado ? planoGerado.pacotes.filter(p => p.entrega !== 'install-time').length : 0;
+            // Download em partes: a divisão numa linha (os trechos já vêm com <b> e tamanhos formatados)
+            const divisao = pacotesEtapas === 0 ? '' : [
+                _t('Na instalação: <b>{tamanho}</b>', { tamanho: formatarTamanho(planoGerado.totais['install-time']) }),
+                planoGerado.totais['fast-follow'] > 0 ? _t('logo depois, automaticamente: <b>{tamanho}</b>', { tamanho: formatarTamanho(planoGerado.totais['fast-follow']) }) : '',
+                planoGerado.totais['on-demand'] > 0 ? _t('quando o usuário pedir: <b>{tamanho}</b>', { tamanho: formatarTamanho(planoGerado.totais['on-demand']) }) : '',
+            ].filter(Boolean).join(' · ');
             const notaPacoteMidia = !arquivosGerados.usarPacoteMidia ? '' : pacotesEtapas > 0
-                ? _t('As mídias do AAB foram divididas em {pacotes} pacote(s) de recursos da Play, {etapas} deles baixado(s) depois da instalação, pelo próprio app. Veja no {leiaMe} a declaração necessária no Play Console.', { pacotes: String(planoGerado.pacotes.length), etapas: String(pacotesEtapas), leiaMe: arquivosGerados.leiaMe })
+                ? _t('O app baixa o restante sozinho, em {etapas} pacote(s). Veja no {leiaMe} a declaração necessária no Play Console.', { etapas: String(pacotesEtapas), leiaMe: arquivosGerados.leiaMe })
                 : planoGerado.pacotes.length > 1
                     ? _t('As mídias passam de 500 MB e foram colocadas em {n} pacotes de recursos da Play, entregue(s) na instalação. Nenhuma ação necessária.', { n: String(planoGerado.pacotes.length) })
                     : _t('As mídias passam de 500 MB e foram colocadas em um pacote de recursos da Play, entregue(s) na instalação. Nenhuma ação necessária.');
@@ -6327,7 +6712,7 @@
                     <li><span><b>${esc(arquivosGerados.leiaMe)}</b><span class="apk-texto-suave">${_t('O passo a passo para publicar e os dados do app')}</span></span></li>
                     ${arquivosGerados.p12 ? `<li class="apk-item-chave"><span><b>${esc(pastas.publicar)}/${esc(arquivosGerados.p12)}</b><span>${_t('Cópia da chave de assinatura. Guarde em local seguro: sem ela não dá para atualizar o app. Não compartilhe este zip, ele tem a chave e a senha.')}</span></span></li>` : ''}
                 </ul>
-                ${notaPacoteMidia ? `<div class="apk-nota">${esc(notaPacoteMidia)}</div>` : ''}`;
+                ${notaPacoteMidia ? `<div class="apk-nota">${divisao ? `${divisao}.<br>` : ''}${esc(notaPacoteMidia)}</div>` : ''}`;
             apkDefinirZipGerado(arquivosGerados.zip, arquivosGerados.blob);
         }
 
