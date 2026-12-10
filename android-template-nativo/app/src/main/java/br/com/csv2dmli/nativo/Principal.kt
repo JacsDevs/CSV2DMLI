@@ -234,7 +234,9 @@ fun TelaPrincipal(
                 anunciar(view, if (n == 0) "Nenhum resultado encontrado." else "$n ${if (n == 1) "item encontrado" else "itens encontrados"}.")
             }
     }
-    val colunas = if (estado.aba == Aba.LISTA) 1 else estado.colunas
+    // No celular, a escolha do usuário; no tablet, quantas couberem na largura (Faixa.kt)
+    val janela = LocalJanela.current
+    val colunas = if (estado.aba == Aba.LISTA) 1 else colunasDosCards(janela, estado.colunas)
     val subcampos = remember(dic) { subcamposPorCampo(dic.entradas) }
     val grupos = remember(filtradas, colunas, estado.colapsados, estado.organizarAZ) {
         montarGrupos(filtradas, colunas, estado.colapsados, estado.organizarAZ, subcampos)
@@ -367,7 +369,7 @@ fun TelaPrincipal(
             )
             Box(Modifier.weight(1f).nestedScroll(conexao)) {
                 Conteudo(
-                    grupos, indices, estado, acoes, salvos, alternarSalvo, apagarSalvos, navegar,
+                    grupos, indices, colunas, estado, acoes, salvos, alternarSalvo, apagarSalvos, navegar,
                     medirCampo = { alturaCampo = it }, irParaCategoria = ::irParaCategoria, irParaRelacao = ::irParaRelacao,
                 )
                 PlayerFlutuante(acoes, Modifier.matchParentSize())
@@ -437,9 +439,18 @@ private fun Cabecalho(config: Config, logo: ImageBitmap?, estado: EstadoPrincipa
                 AnimatedVisibility(visible = !estado.compacto, enter = entrar, exit = sair) {
                     LinhaMarca(config, logo, Modifier.padding(bottom = 12.dp))
                 }
-                CampoBusca(estado)
-                Spacer(Modifier.height(12.dp))
-                Ferramentas(estado, abrirAcessibilidade, abrirInfo)
+                if (LocalJanela.current.faixa == Faixa.LARGA) {
+                    // Tablet deitado: 2 linhas em vez de 3 (falta altura em paisagem). A busca vai
+                    // para a linha das ferramentas, entre [cards · Detalhes] e [acessibilidade ·
+                    // informações], como o @media (min-width: 840px) do .topo-mobile no HTML
+                    Ferramentas(estado, abrirAcessibilidade, abrirInfo) {
+                        CampoBusca(estado, Modifier.weight(1f).padding(horizontal = 8.dp))
+                    }
+                } else {
+                    CampoBusca(estado)
+                    Spacer(Modifier.height(12.dp))
+                    Ferramentas(estado, abrirAcessibilidade, abrirInfo)
+                }
             }
         }
     }
@@ -476,12 +487,12 @@ private fun LinhaMarca(config: Config, logo: ImageBitmap?, modifier: Modifier) {
 }
 
 @Composable
-private fun CampoBusca(estado: EstadoPrincipal) {
+private fun CampoBusca(estado: EstadoPrincipal, modifier: Modifier = Modifier) {
     val p = LocalPaleta.current
     val foco = LocalFocusManager.current
     // Foco: anel de 3px na cor de acento por fora (.topo-mobile .campo-busca:focus-within)
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        modifier.fillMaxWidth().heightIn(min = 48.dp)
             .drawBehind {
                 if (estado.buscaFocada) {
                     val anel = 3.dp.toPx()
@@ -526,22 +537,28 @@ private fun CampoBusca(estado: EstadoPrincipal) {
     }
 }
 
+/** [busca]: no tablet deitado, a busca no meio da linha (no lugar do espaço entre os grupos). */
 @Composable
-private fun Ferramentas(estado: EstadoPrincipal, abrirAcessibilidade: () -> Unit, abrirInfo: () -> Unit) {
+private fun Ferramentas(
+    estado: EstadoPrincipal, abrirAcessibilidade: () -> Unit, abrirInfo: () -> Unit,
+    busca: (@Composable RowScope.() -> Unit)? = null,
+) {
     val p = LocalPaleta.current
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         // Colunas dos cards (seg-colunas); no modo Lista não têm efeito e somem (body.visao-lista)
         if (estado.aba != Aba.LISTA) {
+            // No tablet a escolha é o tamanho do card, não o número de colunas (Faixa.kt)
+            val rotulos = rotulosCards(LocalJanela.current.faixa.tablet)
             Row(
                 Modifier.clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.18f)).padding(3.dp)
-                    .semantics { contentDescription = "Colunas dos cards" },
+                    .semantics { contentDescription = rotulos.grupo },
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 listOf(1 to Icones.Coluna1, 2 to Icones.Coluna2).forEach { (n, icone) ->
                     val ativo = estado.colunas == n
                     Box(
                         Modifier.size(42.dp, 38.dp)
-                            .tocavel(0.97f, descricao = if (n == 1) "1 coluna" else "2 colunas") { estado.mudarColunas(n) }
+                            .tocavel(0.97f, descricao = if (n == 1) rotulos.opcao1 else rotulos.opcao2) { estado.mudarColunas(n) }
                             .clip(RoundedCornerShape(50)).background(if (ativo) p.contraste else Color.Transparent)
                             .semantics { selected = ativo },
                         contentAlignment = Alignment.Center,
@@ -566,7 +583,7 @@ private fun Ferramentas(estado: EstadoPrincipal, abrirAcessibilidade: () -> Unit
             Icone(Icones.Olho, cor, 20.dp)
             Text("Detalhes", color = cor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         }
-        Spacer(Modifier.weight(1f))
+        if (busca != null) busca() else Spacer(Modifier.weight(1f))
         BotaoTopo(Icones.Acessibilidade, "Acessibilidade", abrirAcessibilidade)
         BotaoTopo(Icones.Info, "Informações", abrirInfo)
     }
@@ -638,6 +655,7 @@ private fun RowScope.BotaoAba(icone: DesenhoIcone, rotulo: String, ativo: Boolea
 private fun Conteudo(
     grupos: Grupos,
     indices: List<Int>,
+    colunas: Int,
     estado: EstadoPrincipal,
     acoes: AcoesMidia,
     salvos: List<String>,
@@ -755,7 +773,9 @@ private fun Conteudo(
                             acoes, navegar, irParaRelacao,
                         )
                     } else {
-                        LinhaCards(linha.entradas, estado.colunas, estado.detalhes, estado.aba == Aba.SALVOS, acoes) { navegar(Tela.Detalhe(it.chave)) }
+                        LinhaCards(
+                            linha.entradas, colunas, compacto = estado.colunas == 2, estado.detalhes, estado.aba == Aba.SALVOS, acoes,
+                        ) { navegar(Tela.Detalhe(it.chave)) }
                     }
                 }
             }
@@ -980,14 +1000,21 @@ private fun TituloNivel(linha: Linha.Titulo, destaque: Any?, vaoGrade: Dp, alter
 
 @Composable
 private fun LinhaCards(
-    entradas: List<Entrada>, colunas: Int, detalhes: Boolean, mostrarCategoria: Boolean, acoes: AcoesMidia, abrir: (Entrada) -> Unit,
+    entradas: List<Entrada>, colunas: Int, compacto: Boolean, detalhes: Boolean, mostrarCategoria: Boolean, acoes: AcoesMidia,
+    abrir: (Entrada) -> Unit,
 ) {
+    // Tablet: a imagem do card compacto não passa de 35% da altura da janela (no HTML,
+    // body.densidade-2 .card-media { max-height: 35vh }); recorta em vez de crescer
+    val janela = LocalJanela.current
+    val alturaImagem = if (compacto && janela.faixa.tablet) {
+        minOf(larguraDoCard(janela, colunas) - 22.dp, (janela.alturaDp * 0.35f).dp)
+    } else null
     Row(
         Modifier.fillMaxWidth().height(IntrinsicSize.Max).padding(top = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         entradas.forEach { e ->
-            Cartao(e, colunas == 2, detalhes, mostrarCategoria, acoes, Modifier.weight(1f).fillMaxHeight()) { abrir(e) }
+            Cartao(e, compacto, detalhes, mostrarCategoria, acoes, Modifier.weight(1f).fillMaxHeight(), alturaImagem) { abrir(e) }
         }
         repeat(colunas - entradas.size) { Spacer(Modifier.weight(1f)) }
     }

@@ -79,9 +79,10 @@ fun PainelAjustes(
             LinhaSeta("Acessibilidade e tema") { fecharE(abrirTema) }
             // No modo Lista as colunas não têm efeito (#linha-densidade some)
             if (estado.aba != Aba.LISTA) {
+                val rotulos = rotulosCards(LocalJanela.current.faixa.tablet)
                 LinhaSheet(onClick = { estado.mudarColunas(if (estado.colunas == 1) 2 else 1) }) {
-                    TextoLinha("Colunas nos cards")
-                    Text(estado.colunas.toString(), color = p.textoSecundario, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    TextoLinha(rotulos.linha)
+                    Text(if (estado.colunas == 2) rotulos.valor2 else rotulos.valor1, color = p.textoSecundario, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
             LinhaCaixa("Organizar de A a Z", estado.organizarAZ) { estado.alternarOrganizarAZ() }

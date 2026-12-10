@@ -90,9 +90,22 @@ function prepararHtml(htmlStr) {
     }
 }
 
+// O template decide entre o layout de app (celular/tablet) e o de desktop pelo tipo de
+// apontador: tela de toque → app. O iframe roda num navegador com mouse, então o perfil de
+// tablet sairia com o layout de desktop, que nenhum tablet mostra. Aqui as duas @media (e o
+// MQ_APP do JavaScript) passam a valer como num aparelho de toque. Os textos são os do
+// template.html — se mudarem lá, mudam aqui. Templates antigos não têm esses textos e ficam
+// como estão.
+const MQ_APP_TEMPLATE = '(max-width: 768px), (pointer: coarse)';
+const MQ_DESKTOP_TEMPLATE = '(min-width: 769px) and (pointer: fine), (min-width: 769px) and (pointer: none)';
+
+export function comoTelaDeToque(htmlStr) {
+    return htmlStr.split(MQ_APP_TEMPLATE).join('all').split(MQ_DESKTOP_TEMPLATE).join('not all');
+}
+
 async function capturarPerfil(domToCanvas, htmlStr, perfil) {
     const { largura, altura } = perfil;
-    const { iframe, url } = await criarIframe(htmlStr, largura, altura);
+    const { iframe, url } = await criarIframe(comoTelaDeToque(htmlStr), largura, altura);
     try {
         return await comTimeout(
             fotografarIframe(domToCanvas, iframe, perfil),

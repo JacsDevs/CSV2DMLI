@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -52,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -202,21 +205,30 @@ private fun VideoEmbutido(caminho: String, acoes: AcoesMidia) {
     }
 }
 
-/** Moldura das mídias do verbete (.dict-media-card): 85% da largura no celular, sem raio. */
+/**
+ * Moldura das mídias do verbete (.dict-media-card): 85% da largura no celular, sem raio; no
+ * tablet, no máximo 480dp (max-width: 480px no HTML), senão a imagem ocuparia a tela.
+ */
 @Composable
 private fun MolduraMidia(modifier: Modifier = Modifier, conteudo: @Composable () -> Unit) {
     val p = LocalPaleta.current
-    Column(modifier.fillMaxWidth(0.85f).background(p.superficie).border(1.dp, p.borda)) { conteudo() }
+    val limite = if (LocalJanela.current.faixa.tablet) Modifier.widthIn(max = 480.dp) else Modifier
+    Column(modifier.fillMaxWidth(0.85f).then(limite).background(p.superficie).border(1.dp, p.borda)) { conteudo() }
 }
 
 // ─── Card (card.tmpl) ──────────────────────────────────────────────────────────
 
 /**
  * Card do termo: [categoria] (só em Salvos), termo e pronúncia, tradução, classe (com
- * Detalhes) e a imagem à direita; em 2 colunas, a imagem em cima (column-reverse).
+ * Detalhes) e a imagem à direita; [compacto] (escolha "2" do seletor, body.densidade-2 do HTML):
+ * a imagem em cima (column-reverse) e o texto menor. [alturaImagem]: no tablet, a altura da
+ * imagem do compacto (recortada); null = quadrada na largura do card.
  */
 @Composable
-fun Cartao(e: Entrada, duasColunas: Boolean, detalhes: Boolean, mostrarCategoria: Boolean, acoes: AcoesMidia, modifier: Modifier, abrir: () -> Unit) {
+fun Cartao(
+    e: Entrada, compacto: Boolean, detalhes: Boolean, mostrarCategoria: Boolean, acoes: AcoesMidia, modifier: Modifier,
+    alturaImagem: Dp? = null, abrir: () -> Unit,
+) {
     val p = LocalPaleta.current
     val imagem = e.primeiraImagem?.takeIf { acoes.midias.existe(it) }
     val pronuncia = e.pronuncias.firstOrNull()?.takeIf { acoes.midias.existe(it.arquivo) }
@@ -226,7 +238,7 @@ fun Cartao(e: Entrada, duasColunas: Boolean, detalhes: Boolean, mostrarCategoria
         modifier.tocavel(0.99f, descricao = "$nomeAcessivel. Abrir detalhes", onClick = abrir)
             .clip(forma).background(p.superficie).border(1.dp, p.borda, forma),
     ) {
-        val tamanhoTermo = if (duasColunas) 16.sp else 18.sp
+        val tamanhoTermo = if (compacto) 16.sp else 18.sp
         val texto: @Composable (Modifier) -> Unit = { mod ->
             Column(mod, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 if (mostrarCategoria && e.trilhaCategoria.isNotBlank()) {
@@ -255,11 +267,12 @@ fun Cartao(e: Entrada, duasColunas: Boolean, detalhes: Boolean, mostrarCategoria
                 if (detalhes && e.classe.isNotBlank()) Etiqueta(e.classe, Modifier.padding(top = 6.dp))
             }
         }
-        if (duasColunas) {
+        if (compacto) {
             Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (imagem != null) {
+                    val tamanho = if (alturaImagem != null) Modifier.fillMaxWidth().height(alturaImagem) else Modifier.fillMaxWidth().aspectRatio(1f)
                     ImagemMidia(
-                        imagem, acoes.midias, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(Raios.pequeno)), 400,
+                        imagem, acoes.midias, tamanho.clip(RoundedCornerShape(Raios.pequeno)), 400,
                         filtro = saturacao(0.88f),
                     )
                 }

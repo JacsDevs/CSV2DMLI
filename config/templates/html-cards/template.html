@@ -1660,9 +1660,13 @@
         body:not(.modo-completo) .dict-variations-tray:not(:has(> :not(.classe-gramatical, .transcricao-fonetica))) { display: none; }
 
         /* =====================================================================
-           DESKTOP
+           DESKTOP — só com mouse/touchpad (ou sem apontador) e mais de 768px.
+           Tablet e celular deitado (tela de toque) ficam com a experiência de app abaixo.
+           As duas condições são textos FIXOS, iguais ao MQ_APP do JavaScript: o gerador de
+           capturas da Play Store (geradorCapturas.js) os troca para fotografar o layout de
+           tablet num iframe com mouse. Mudou aqui? Mude lá também.
            ===================================================================== */
-        @media (min-width: 769px) {
+        @media (min-width: 769px) and (pointer: fine), (min-width: 769px) and (pointer: none) {
             .topo-mobile, .tabbar, .tela-categorias, .bottom-sheet, .sheet-overlay { display: none !important; }
             .sidebar { transform: translateX(0); }
             .sidebar.recolhida { transform: translateX(-100%); }
@@ -1678,9 +1682,11 @@
         }
 
         /* =====================================================================
-           MOBILE — experiência de aplicativo
+           MOBILE — experiência de aplicativo (celular, tablet e qualquer tela de toque)
+           Faixas, iguais às do app nativo (Faixa.kt): celular < 600px, tablet médio
+           600–839px, tablet largo ≥ 840px — os ajustes de tablet ficam no fim deste bloco.
            ===================================================================== */
-        @media (max-width: 768px) {
+        @media (max-width: 768px), (pointer: coarse) {
             #app-bar-header, .sidebar, .sidebar-desktop-toggle, .sidebar-overlay, #btn-voltar, #menu { display: none !important; }
 
             .topo-mobile {
@@ -1896,6 +1902,40 @@
                 min-width: 18px;
             }
             .tabbar-btn .selo:empty, .tabbar-btn .selo[data-zero="1"] { display: none; }
+
+            /* ----- Tablet (≥ 600px): mesma experiência de app, com o espaço aproveitado -----
+               Colunas pela largura, não fixas: cada card tem uma largura mínima e cabem quantos
+               couberem (no app nativo, colunasDosCards() faz a mesma conta). A escolha 1/2 do
+               seletor vira "largos" (card deitado, miniatura ao lado) e "compactos" (imagem em
+               cima): ver rotulosDensidade(). */
+            @media (min-width: 600px) {
+                body.densidade-1 .grid-container:not(.modo-lista) { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+                body.densidade-2 .grid-container:not(.modo-lista) { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+                /* A imagem do card compacto nunca passa de 35% da altura da tela (em paisagem,
+                   quadrada na largura toda, sozinha ocupava a tela): recorta em vez de crescer */
+                body.densidade-2 .card-media { max-height: 35vh; }
+                /* Mídia do verbete: 85% da largura é bom no celular; no tablet ficaria enorme */
+                .dict-media-card { max-width: 480px; }
+            }
+
+            /* ----- Tablet deitado (≥ 840px): cabeçalho em 2 linhas em vez de 3 -----
+               Altura é o que falta em paisagem. A marca continua em cima e a busca vai para a
+               linha das ferramentas, entre [cards · Detalhes] e [acessibilidade · informações].
+               A barra de ferramentas "some" (display: contents) e os botões viram itens do
+               próprio .topo-mobile, que quebra a linha depois da marca; a ordem vem de "order".
+               A versão compacta ao rolar continua igual: esconde só a linha da marca (o gap
+               vertical continua 12px, que atualizarAlturaHeader() desconta).
+               No app nativo: Cabecalho() em Principal.kt, com Faixa.LARGA. */
+            @media (min-width: 840px) {
+                .topo-mobile { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px 8px; }
+                .topo-mobile-linha { flex: 0 0 100%; }
+                .topo-mobile .topo-ferramentas { display: contents; }
+                .topo-mobile .topo-ferramentas .espacador { display: none; }
+                .topo-mobile .seg-colunas { order: 1; }
+                .topo-mobile .chip-topo { order: 2; }
+                .topo-mobile .campo-busca { order: 3; flex: 1 1 0; min-width: 0; margin: 0 8px; }
+                .topo-mobile .btn-topo-icone { order: 4; }
+            }
         }
 
         @media (prefers-reduced-motion: reduce) {
@@ -2182,7 +2222,7 @@
                 <svg class="icone icone-sm" aria-hidden="true"><use href="#ic-seta-direita"></use></svg>
             </button>
             <button type="button" class="linha-sheet" id="linha-densidade" onclick="alternarDensidade()">
-                <span>Colunas nos cards</span>
+                <span id="rotulo-linha-densidade">Colunas nos cards</span>
                 <span id="rotulo-densidade" style="color: var(--cor-texto-secundario); font-weight: 600;">1</span>
             </button>
             <label class="linha-sheet">
@@ -2415,6 +2455,22 @@
 
     <script>
         // ==============================================
+        // LAYOUT DE APP (celular/tablet) × DESKTOP
+        // ==============================================
+        // Mesmo texto da @media do bloco MOBILE no CSS (o gerador de capturas da Play Store o
+        // troca para fotografar o tablet num iframe com mouse — ver geradorCapturas.js).
+        const MQ_APP = '(max-width: 768px), (pointer: coarse)';
+        const mqApp = window.matchMedia(MQ_APP);
+        // Tablet dentro do layout de app (≥ 600px), como a faixa de tablet do CSS
+        const mqTablet = window.matchMedia('(min-width: 600px)');
+        function layoutApp() { return mqApp.matches; }
+        function layoutTablet() { return mqApp.matches && mqTablet.matches; }
+        function aoMudarMedia(mq, fn) {
+            if (mq.addEventListener) mq.addEventListener('change', fn);
+            else if (mq.addListener) mq.addListener(fn);
+        }
+
+        // ==============================================
         // SIDEBAR TOGGLE
         // ==============================================
         function toggleSidebar() {
@@ -2493,7 +2549,7 @@
             const salvar = document.getElementById('modal-bookmark-btn');
             const tituloWrap = salvar.parentElement;
             const rodape = document.getElementById('modal-rodape');
-            const mq = window.matchMedia('(max-width: 768px)');
+            const mq = mqApp;
             const aplicar = () => {
                 if (mq.matches) {
                     if (salvar.parentElement !== rodape) rodape.appendChild(salvar);
@@ -2808,7 +2864,7 @@
         // Distância do topo onde o título nível 0 "gruda", acompanhando a barra superior mobile
         function atualizarTopoFixoCategorias() {
             const raiz = document.documentElement;
-            if (window.innerWidth > 768) { raiz.style.removeProperty('--cat-fixo-top'); return; }
+            if (!layoutApp()) { raiz.style.removeProperty('--cat-fixo-top'); return; }
             const topo = document.getElementById('topo-mobile');
             if (!topo) return;
             let valor;
@@ -2829,7 +2885,7 @@
         // (WebView em tela cheia) quem escolhe é o PonteSistema.java, avisado por aqui.
         var BarrasSistema = (function () {
             const raiz = document.documentElement;
-            const mqCelular = window.matchMedia('(max-width: 768px)');
+            const mqCelular = mqApp;
             const VEU = [20, 15, 10];         // rgba(20,15,10,α) dos fundos escurecidos atrás de modais/folhas
             const LIGHTBOX = [12, 9, 6];      // fundo da imagem ampliada (α 0.94)
             let cores = null, temaDasCores, ultimaChave = '', ctx = null;
@@ -3324,16 +3380,33 @@
             try { localStorage.setItem(CHAVE_TEMA, tema); } catch (e) {}
         }
 
+        // No celular a escolha é o número de colunas; no tablet as colunas saem da largura
+        // e a escolha passa a ser o tamanho do card (mesmos textos no app nativo)
+        function rotulosDensidade() {
+            return layoutTablet()
+                ? { grupo: 'Tamanho dos cards', linha: 'Tamanho dos cards', 1: 'Cards largos', 2: 'Cards compactos', valor1: 'Largos', valor2: 'Compactos' }
+                : { grupo: 'Colunas dos cards', linha: 'Colunas nos cards', 1: '1 coluna', 2: '2 colunas', valor1: '1', valor2: '2' };
+        }
+
         function aplicarDensidade(n) {
             document.body.classList.toggle('densidade-1', n === 1);
             document.body.classList.toggle('densidade-2', n === 2);
+            const r = rotulosDensidade();
             const rotulo = document.getElementById('rotulo-densidade');
-            if (rotulo) rotulo.textContent = String(n);
+            if (rotulo) rotulo.textContent = n === 2 ? r.valor2 : r.valor1;
+            const linha = document.getElementById('rotulo-linha-densidade');
+            if (linha) linha.textContent = r.linha;
             const b1 = document.getElementById('btn-colunas-1');
             const b2 = document.getElementById('btn-colunas-2');
-            if (b1) b1.setAttribute('aria-pressed', String(n === 1));
-            if (b2) b2.setAttribute('aria-pressed', String(n === 2));
+            if (b1) { b1.setAttribute('aria-pressed', String(n === 1)); b1.setAttribute('aria-label', r[1]); b1.title = r[1]; }
+            if (b2) { b2.setAttribute('aria-pressed', String(n === 2)); b2.setAttribute('aria-label', r[2]); b2.title = r[2]; }
+            const grupo = b1 && b1.parentElement;
+            if (grupo) grupo.setAttribute('aria-label', r.grupo);
         }
+        // Girar o aparelho ou mudar a janela pode trocar de faixa: os textos acompanham
+        const reaplicarDensidade = () => aplicarDensidade(document.body.classList.contains('densidade-2') ? 2 : 1);
+        aoMudarMedia(mqApp, reaplicarDensidade);
+        aoMudarMedia(mqTablet, reaplicarDensidade);
 
         function definirDensidade(n) {
             aplicarDensidade(n);
@@ -3499,7 +3572,7 @@
                 const delta = y - ultimoY;
                 ultimoY = y;
 
-                if (window.innerWidth > 768) return;
+                if (!layoutApp()) return;
 
                 const alturaCompleta = topo.offsetHeight || 180;
                 if (y <= 4) {
@@ -5411,7 +5484,7 @@
                 // ==============================================
         // CONTROLE DE TELAS (MOBILE)
         // ==============================================
-        let mobileMode = window.innerWidth <= 768;
+        let mobileMode = layoutApp();
 
         function mostrarTelaInicial() {
             const ti = document.getElementById('tela-inicial');
@@ -5541,7 +5614,7 @@
             }
             mostrarTelaConteudo();
             inicializarFiltrosMobile();
-            window.addEventListener('resize', () => { const isMobile = window.innerWidth <= 768; if (isMobile !== mobileMode) { mobileMode = isMobile; if(isMobile){ mostrarTelaConteudo(); inicializarFiltrosMobile(); } else { mostrarTelaConteudo(); } } });
+            window.addEventListener('resize', () => { const isMobile = layoutApp(); if (isMobile !== mobileMode) { mobileMode = isMobile; if(isMobile){ mostrarTelaConteudo(); inicializarFiltrosMobile(); } else { mostrarTelaConteudo(); } } });
             window.addEventListener('resize', atualizarAlturaHeader);
 
             // Controle do sumiço dos botões flutuantes ao rolar para baixo

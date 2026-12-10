@@ -41,6 +41,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -59,6 +60,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -123,7 +125,12 @@ fun App(prefs: Preferencias, midias: MidiasOffline, audio: ReprodutorAudio) {
     val a11y = remember { Acessibilidade(prefs) }
     val configPadrao = remember { Config("", "", "", "", "", emptyList(), "", Cores(), Cores()) }
 
+    // Tamanho da janela (muda ao girar e no multijanela): decide a faixa celular/tablet
+    val configuracao = LocalConfiguration.current
+    val janela = Janela(configuracao.screenWidthDp, configuracao.screenHeightDp)
+
     TemaDicionario(dicionario?.getOrNull()?.config ?: configPadrao, a11y) {
+        CompositionLocalProvider(LocalJanela provides janela) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             val resultado = dicionario
             when {
@@ -135,6 +142,7 @@ fun App(prefs: Preferencias, midias: MidiasOffline, audio: ReprodutorAudio) {
                 }
                 else -> Navegacao(resultado.getOrThrow(), prefs, midias, audio, a11y)
             }
+        }
         }
     }
 }
