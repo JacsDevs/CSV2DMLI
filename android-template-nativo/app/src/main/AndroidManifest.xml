@@ -16,7 +16,11 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode">
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
+            android:windowSoftInputMode="adjustResize">
+            <!-- adjustResize: com a tela de ponta a ponta (enableEdgeToEdge) nada é redimensionado
+                 sozinho; só faz o sistema informar a altura do teclado (WindowInsets.ime) também
+                 até o Android 10. CampoBusca, em Principal.kt, usa isso para a barra superior. -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

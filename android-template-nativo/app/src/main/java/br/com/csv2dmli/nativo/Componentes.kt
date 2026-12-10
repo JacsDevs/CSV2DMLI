@@ -41,6 +41,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -60,6 +61,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -312,19 +314,56 @@ fun Folha(
     }
     // Janela criada com a densidade base; o conteúdo volta a usar a escala do texto
     val escalada = LocalDensity.current
+    // Tablet: o painel tem no máximo 640 dp e fica encostado à direita (o ModalBottomSheet só
+    // sabe centralizar). A folha ocupa a largura toda, transparente; à esquerda do painel, um
+    // toque fecha, como no véu. No HTML: .bottom-sheet / .painel-a11y na faixa de tablet.
+    val tablet = LocalJanela.current.faixa.tablet
+    val alca = @Composable {
+        Box(Modifier.padding(top = alcaTopo).size(44.dp, 4.dp).clip(RoundedCornerShape(50)).background(p.bordaForte))
+    }
     CompositionLocalProvider(LocalDensity provides (LocalDensidadeBase.current ?: escalada)) {
     ModalBottomSheet(
         onDismissRequest = fechar,
         sheetState = estado,
-        containerColor = fundo,
+        sheetMaxWidth = if (tablet) Dp.Unspecified else BottomSheetDefaults.SheetMaxWidth,
+        containerColor = if (tablet) Color.Transparent else fundo,
         contentColor = p.texto,
         scrimColor = Color(0x80140F0A),
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        dragHandle = {
-            Box(Modifier.padding(top = alcaTopo).size(44.dp, 4.dp).clip(RoundedCornerShape(50)).background(p.bordaForte))
-        },
+        shape = if (tablet) RectangleShape else RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        dragHandle = if (tablet) null else alca,
+        contentWindowInsets = if (tablet) { { WindowInsets(0) } } else { { BottomSheetDefaults.windowInsets } },
     ) {
         CompositionLocalProvider(LocalDensity provides escalada) {
+        if (tablet) {
+            Box(Modifier.fillMaxWidth()) {
+                Box(
+                    Modifier.matchParentSize()
+                        .clickable(remember { MutableInteractionSource() }, indication = null) { fecharAnimado {} },
+                )
+                Column(
+                    Modifier.align(Alignment.TopEnd).widthIn(max = 640.dp).fillMaxWidth()
+                        .clip(RoundedCornerShape(topStart = 24.dp)).background(fundo).navigationBarsPadding(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    alca()
+                    CorpoFolha(titulo, descricaoFechar, altura, alcaTopo, aposCabecalho, espacoItens, espacoFinal, cabecalhoFixo, fecharAnimado, conteudo)
+                }
+            }
+        } else {
+            CorpoFolha(titulo, descricaoFechar, altura, alcaTopo, aposCabecalho, espacoItens, espacoFinal, cabecalhoFixo, fecharAnimado, conteudo)
+        }
+        }
+    }
+    }
+}
+
+@Composable
+private fun CorpoFolha(
+    titulo: String, descricaoFechar: String, altura: Dp, alcaTopo: Dp, aposCabecalho: Dp, espacoItens: Dp,
+    espacoFinal: Dp, cabecalhoFixo: Boolean, fecharAnimado: (() -> Unit) -> Unit,
+    conteudo: @Composable ColumnScope.(fecharAnimado: (() -> Unit) -> Unit) -> Unit,
+) {
+        val p = LocalPaleta.current
         // Centro do fechar a 54 px do topo do painel nos dois painéis do HTML
         val cabecalho = @Composable {
             Row(Modifier.fillMaxWidth().padding(top = 28.dp - alcaTopo, bottom = aposCabecalho), verticalAlignment = Alignment.CenterVertically) {
@@ -342,9 +381,6 @@ fun Folha(
                 Column(verticalArrangement = Arrangement.spacedBy(espacoItens)) { conteudo(fecharAnimado) }
             }
         }
-        }
-    }
-    }
 }
 
 /**

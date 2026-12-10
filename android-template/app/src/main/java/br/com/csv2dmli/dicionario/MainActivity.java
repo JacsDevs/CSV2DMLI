@@ -1,11 +1,14 @@
 package br.com.csv2dmli.dicionario;
 
 import android.app.Activity;
+import android.os.Build;
 import android.os.Bundle;
 import android.webkit.ValueCallback;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 
 public class MainActivity extends Activity {
 
@@ -35,6 +38,21 @@ public class MainActivity extends Activity {
 
         webView.setWebViewClient(new WebViewClient());
         webView.loadUrl("file:///android_asset/index.html");
+
+        // Android 16 com targetSdk 36: o "voltar preditivo" vem ligado e o sistema não chama mais
+        // onBackPressed(); o voltar chega por este callback. No Android 13 a 15 (sem
+        // android:enableOnBackInvokedCallback no manifesto) o sistema ignora o callback e segue
+        // chamando onBackPressed(). Os dois caminhos fazem o mesmo: tratarVoltar().
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                    new OnBackInvokedCallback() {
+                        @Override
+                        public void onBackInvoked() {
+                            tratarVoltar();
+                        }
+                    });
+        }
     }
 
     @Override
@@ -56,8 +74,13 @@ public class MainActivity extends Activity {
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
+        tratarVoltar();
+    }
+
+    @SuppressWarnings("deprecation")
+    private void tratarVoltar() {
         if (webView == null) {
-            super.onBackPressed();
+            sair();
             return;
         }
         // Primeiro a página: se houver janela aberta (verbete, imagem, painel...), o voltar só a
@@ -72,9 +95,16 @@ public class MainActivity extends Activity {
                         if (webView.canGoBack()) {
                             webView.goBack();
                         } else {
-                            MainActivity.super.onBackPressed();
+                            sair();
                         }
                     }
                 });
+    }
+
+    /** O voltar padrão do sistema (sai do app). No Android 13+ Activity.onBackPressed() já não
+     *  passa pelo nosso callback, então serve também quando o voltar veio por ele. */
+    @SuppressWarnings("deprecation")
+    private void sair() {
+        MainActivity.super.onBackPressed();
     }
 }

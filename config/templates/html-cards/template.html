@@ -1515,6 +1515,8 @@
             transition: transform 400ms var(--ease-drawer), visibility 400ms;
         }
         .tela-categorias.ativo { transform: translateY(0); visibility: visible; }
+        /* Véu atrás de Categorias: só no tablet, onde ela vira painel lateral (ver o fim do bloco de app) */
+        .categorias-overlay { display: none; }
         .tela-categorias-header {
             background: var(--cor-superficie);
             border-bottom: 1px solid var(--cor-borda);
@@ -1667,7 +1669,7 @@
            tablet num iframe com mouse. Mudou aqui? Mude lá também.
            ===================================================================== */
         @media (min-width: 769px) and (pointer: fine), (min-width: 769px) and (pointer: none) {
-            .topo-mobile, .tabbar, .tela-categorias, .bottom-sheet, .sheet-overlay { display: none !important; }
+            .topo-mobile, .tabbar, .tela-categorias, .categorias-overlay, .bottom-sheet, .sheet-overlay { display: none !important; }
             .sidebar { transform: translateX(0); }
             .sidebar.recolhida { transform: translateX(-100%); }
             .conteudo-principal.expandido { margin-left: 0; }
@@ -1849,6 +1851,9 @@
             .modal-body { padding: 16px 16px calc(24px + env(safe-area-inset-bottom)); }
 
             #btn-topo { bottom: calc(var(--tabbar-h) + 22px + env(safe-area-inset-bottom)); right: 16px; }
+            /* Teclado aberto (ver acompanharTeclado): no WebView a janela encolhe e a barra de
+               abas subiria junto, cobrindo os resultados da busca. Como no app nativo, some. */
+            body.teclado-aberto .tabbar, body.teclado-aberto #btn-topo { display: none; }
             /* Toast acima da barra de abas e da barra de navegação do Android */
             .toast-container { bottom: calc(var(--tabbar-h) + 16px + env(safe-area-inset-bottom, 0px)); }
 
@@ -1916,6 +1921,32 @@
                 body.densidade-2 .card-media { max-height: 35vh; }
                 /* Mídia do verbete: 85% da largura é bom no celular; no tablet ficaria enorme */
                 .dict-media-card { max-width: 480px; }
+
+                /* Painéis que sobem da base (Ajustes, Acessibilidade, Mídias): no máximo 640px, como
+                   no app nativo (Folha), mas encostados à direita em vez de centralizados */
+                .bottom-sheet { left: auto; width: 640px; max-width: 100%; border-radius: 24px 0 0 0; }
+                .painel-a11y-overlay { justify-content: flex-end; }
+                .painel-a11y { width: 640px; max-width: 100%; border-radius: 24px 0 0 0; }
+
+                /* Categorias: painel lateral à direita, sobre o conteúdo, em vez de tela cheia
+                   (o filtro ficava longe do nome). No app nativo: TelaPrincipal, Principal.kt */
+                .tela-categorias {
+                    left: auto; width: 480px; max-width: 100%;
+                    transform: translateX(100%);
+                    box-shadow: var(--sombra-modal);
+                }
+                .tela-categorias.ativo { transform: translateX(0); }
+                .categorias-overlay {
+                    display: block;
+                    position: fixed;
+                    inset: 0;
+                    background: rgba(20, 15, 10, 0.5);
+                    z-index: 1240;
+                    opacity: 0;
+                    visibility: hidden;
+                    transition: opacity 400ms ease, visibility 400ms;
+                }
+                .categorias-overlay.ativo { opacity: 1; visibility: visible; }
             }
 
             /* ----- Tablet deitado (≥ 840px): cabeçalho em 2 linhas em vez de 3 -----
@@ -2115,6 +2146,7 @@
     <div id="menu" class="menu"></div>
 
     <!-- ===== TELA DE CATEGORIAS (MOBILE) ===== -->
+    <div class="categorias-overlay" id="categorias-overlay" onclick="fecharTelaCategorias()"></div>
     <div class="tela-categorias" id="tela-categorias" role="dialog" aria-modal="true" aria-label="Categorias">
         <div class="tela-categorias-header">
             <h3 id="tela-categorias-titulo">Categorias</h3>
@@ -2934,7 +2966,11 @@
                 // Embaixo, a barra de abas (superfície) no celular; o fundo no desktop/tablet.
                 let topo = barraEscondida ? cores.fundo : cores.primaria;
                 let base = celular ? cores.superficie : cores.fundo;
-                if (celular && ativo('#tela-categorias.ativo')) { topo = cores.fundo; base = cores.fundo; }
+                if (celular && ativo('#tela-categorias.ativo')) {
+                    // Celular: tela cheia no fundo. Tablet: painel à direita, o resto escurecido
+                    if (mqTablet.matches) topo = misturar(topo, VEU, 0.5);
+                    else { topo = cores.fundo; base = cores.fundo; }
+                }
 
                 const modal = ativo('.modal-overlay.ativo');
                 if (modal) {
@@ -2962,7 +2998,12 @@
                 const meta = document.querySelector('meta[name="theme-color"]');
                 if (meta) meta.setAttribute('content', hex(topo));
                 const ponte = window.PonteSistema; // só existe no app Android (WebView)
-                if (ponte && typeof ponte.definirIconesBarras === 'function') {
+                if (ponte && typeof ponte.definirBarras === 'function') {
+                    // Cor e ícones: até o Android 14 a página não fica atrás das barras, então o
+                    // app pinta as barras com a cor que estaria ali (como o app nativo)
+                    try { ponte.definirBarras(hex(topo), hex(base), pedeIconesEscuros(topo), pedeIconesEscuros(base)); } catch (e) {}
+                } else if (ponte && typeof ponte.definirIconesBarras === 'function') {
+                    // App gerado antes de definirBarras: só os ícones
                     try { ponte.definirIconesBarras(pedeIconesEscuros(topo), pedeIconesEscuros(base)); } catch (e) {}
                 }
             }
@@ -5174,11 +5215,13 @@
             // o Chromium pula, no botão voltar, entradas criadas sem toque do usuário (a janela
             // de informações que abre sozinha, ou a entrada recolocada depois de fechar a imagem
             // ampliada), então só o histórico não basta no WebView. Devolve true se fechou algo.
+            // Sem janela aberta, nas abas Lista e Salvos o voltar leva à aba Cards antes de sair
+            // do app (como o app nativo, BackHandler em Principal.kt).
             window.csv2dmliVoltar = function () {
                 const fechar = camadaDoTopo();
-                if (!fechar) return false;
-                fechar();
-                return true;
+                if (fechar) { fechar(); return true; }
+                if (layoutApp() && modoVisualizacao !== 'cards') { mudarModoVisualizacao('cards'); return true; }
+                return false;
             };
 
             const observador = new MutationObserver(sincronizar);
@@ -5434,16 +5477,50 @@
             document.getElementById('conteudo-principal')?.focus({ preventScroll: true });
         };
 
+        // Teclado na tela: com um campo de texto focado e a janela bem mais baixa que a altura
+        // cheia naquela largura, marca body.teclado-aberto (a barra de abas some). O WebView do
+        // app Android encolhe a janela; o Chrome do celular só o visualViewport (os dois servem).
+        function acompanharTeclado() {
+            const alturaCheia = {}; // por largura: girar a tela muda a referência
+            const altura = () => Math.round(window.visualViewport ? window.visualViewport.height : window.innerHeight);
+            function campoDeTexto(el) {
+                if (!el) return false;
+                if (el.tagName === 'TEXTAREA' || el.isContentEditable) return true;
+                return el.tagName === 'INPUT' && !/^(checkbox|radio|range|button|submit|reset|color|file)$/.test(el.type);
+            }
+            let antes = { aberto: false, largura: 0 };
+            function avaliar() {
+                const largura = window.innerWidth, h = altura();
+                if (!(h <= (alturaCheia[largura] || 0))) alturaCheia[largura] = h;
+                const campo = document.activeElement;
+                const aberto = campoDeTexto(campo) && h < alturaCheia[largura] * 0.8;
+                document.body.classList.toggle('teclado-aberto', aberto);
+                // Teclado fechou (Voltar) com a busca do topo ainda focada: solta o foco, senão a
+                // barra superior não recolhe ao rolar. Ao girar a tela (outra largura) não: a
+                // nova altura ainda não tem referência e o teclado pode continuar aberto.
+                if (antes.aberto && !aberto && largura === antes.largura && campoDeTexto(campo)
+                    && campo.closest && campo.closest('#topo-mobile')) campo.blur();
+                antes = { aberto, largura };
+            }
+            window.addEventListener('resize', avaliar);
+            if (window.visualViewport) window.visualViewport.addEventListener('resize', avaliar);
+            document.addEventListener('focusin', () => setTimeout(avaliar, 60));
+            document.addEventListener('focusout', () => setTimeout(avaliar, 60));
+            avaliar();
+        }
+
         function abrirTelaCategorias() {
             fecharBottomSheet();
             const tela = document.getElementById('tela-categorias');
             if (tela) tela.classList.add('ativo');
+            document.getElementById('categorias-overlay')?.classList.add('ativo');
             document.body.style.overflow = 'hidden';
         }
 
         function fecharTelaCategorias() {
             const tela = document.getElementById('tela-categorias');
             if (tela) tela.classList.remove('ativo');
+            document.getElementById('categorias-overlay')?.classList.remove('ativo');
             document.body.style.overflow = '';
         }
 
@@ -5612,6 +5689,7 @@
                     if (el) observadorBarras.observe(el);
                 });
             }
+            acompanharTeclado();
             mostrarTelaConteudo();
             inicializarFiltrosMobile();
             window.addEventListener('resize', () => { const isMobile = layoutApp(); if (isMobile !== mobileMode) { mobileMode = isMobile; if(isMobile){ mostrarTelaConteudo(); inicializarFiltrosMobile(); } else { mostrarTelaConteudo(); } } });

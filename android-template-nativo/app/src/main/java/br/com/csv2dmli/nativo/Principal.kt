@@ -14,7 +14,9 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -36,6 +38,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -45,6 +48,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -150,6 +154,8 @@ class EstadoPrincipal(private val prefs: Preferencias) {
     var oculto by mutableStateOf(false)
     var compacto by mutableStateOf(false)
     var buscaFocada by mutableStateOf(false)
+    /** Teclado na tela (medido em CampoBusca). */
+    var tecladoAberto by mutableStateOf(false)
     /** Botão de voltar ao topo: aparece ao rolar para cima e some ao rolar para baixo. */
     var mostrarTopo by mutableStateOf(false)
     /** Categoria (caminho sem "Geral") até onde rolar no próximo layout (irParaCategoria). */
@@ -255,7 +261,9 @@ fun TelaPrincipal(
                 if ((acumulado > 0 && delta < 0) || (acumulado < 0 && delta > 0)) acumulado = 0f
                 acumulado += delta
                 val longeDoTopo = estado.lista.firstVisibleItemIndex > 0 || estado.lista.firstVisibleItemScrollOffset > alturaTopo
-                if (estado.buscaFocada) {
+                // Digitando: a barra fica. Com o teclado já fechado (Voltar), volta a recolher
+                // mesmo com a busca ainda focada
+                if (estado.buscaFocada && estado.tecladoAberto) {
                     estado.oculto = false
                 } else if (acumulado > limiar && longeDoTopo) {
                     // "Manter barra superior fixa": só fica compacta (html.a11y-barra-fixa)
@@ -345,11 +353,6 @@ fun TelaPrincipal(
         estado.entradaDestacada = e.chave to System.nanoTime()
     }
     val algumaJanela = estado.categoriasAberta || estado.ajustesAberto || estado.temaAberto
-    BackHandler(enabled = !algumaJanela && estado.aba == Aba.LISTA && estado.retornos.isNotEmpty()) {
-        val (indice, deslocamento) = estado.retornos.removeAt(estado.retornos.lastIndex)
-        escopo.launch { estado.lista.scrollToItem(indice, deslocamento) }
-    }
-    BackHandler(enabled = estado.categoriasAberta) { estado.categoriasAberta = false }
 
     fun irParaAba(aba: Aba) {
         if (aba != estado.aba) {
@@ -359,6 +362,16 @@ fun TelaPrincipal(
         }
         estado.oculto = false
     }
+
+    // Voltar, do mais fraco ao mais forte (o último BackHandler ativo é o que vale):
+    // aba Lista/Salvos → Cards; na Lista, de volta ao verbete de origem; fechar Categorias.
+    // O HTML faz o mesmo em window.csv2dmliVoltar.
+    BackHandler(enabled = !algumaJanela && estado.aba != Aba.CARDS) { irParaAba(Aba.CARDS) }
+    BackHandler(enabled = !algumaJanela && estado.aba == Aba.LISTA && estado.retornos.isNotEmpty()) {
+        val (indice, deslocamento) = estado.retornos.removeAt(estado.retornos.lastIndex)
+        escopo.launch { estado.lista.scrollToItem(indice, deslocamento) }
+    }
+    BackHandler(enabled = estado.categoriasAberta) { estado.categoriasAberta = false }
 
     Box(Modifier.fillMaxSize().background(p.fundo)) {
         Column(Modifier.fillMaxSize()) {
@@ -385,10 +398,30 @@ fun TelaPrincipal(
             )
         }
         val dur = duracao(400)
+        // Tablet: Categorias vira painel lateral à direita (480 dp), sobre o conteúdo escurecido,
+        // em vez de tela cheia. No HTML: .tela-categorias e .categorias-overlay na faixa de tablet.
+        val categoriasLateral = LocalJanela.current.faixa.tablet
+        if (categoriasLateral) {
+            AnimatedVisibility(
+                visible = estado.categoriasAberta,
+                enter = if (semAnimacao) EnterTransition.None else fadeIn(tween(dur)),
+                exit = if (semAnimacao) ExitTransition.None else fadeOut(tween(dur)),
+            ) {
+                Box(
+                    Modifier.fillMaxSize().background(Color(0x80140F0A))
+                        .clickable(remember { MutableInteractionSource() }, indication = null) { estado.categoriasAberta = false },
+                )
+            }
+        }
         AnimatedVisibility(
             visible = estado.categoriasAberta,
-            enter = if (semAnimacao) EnterTransition.None else slideInVertically(tween(dur, easing = EaseDrawer)) { it },
-            exit = if (semAnimacao) ExitTransition.None else slideOutVertically(tween(dur, easing = EaseDrawer)) { it },
+            modifier = if (categoriasLateral) Modifier.align(Alignment.TopEnd).widthIn(max = 480.dp) else Modifier,
+            enter = if (semAnimacao) EnterTransition.None
+                else if (categoriasLateral) slideInHorizontally(tween(dur, easing = EaseDrawer)) { it }
+                else slideInVertically(tween(dur, easing = EaseDrawer)) { it },
+            exit = if (semAnimacao) ExitTransition.None
+                else if (categoriasLateral) slideOutHorizontally(tween(dur, easing = EaseDrawer)) { it }
+                else slideOutVertically(tween(dur, easing = EaseDrawer)) { it },
         ) {
             TelaCategorias(
                 dic, estado.organizarAZ, resultado.letras,
@@ -490,6 +523,12 @@ private fun LinhaMarca(config: Config, logo: ImageBitmap?, modifier: Modifier) {
 private fun CampoBusca(estado: EstadoPrincipal, modifier: Modifier = Modifier) {
     val p = LocalPaleta.current
     val foco = LocalFocusManager.current
+    // Teclado na tela: a barra superior só fica presa ao rolar enquanto se digita (ver a conexão
+    // de rolagem). Não soltar o foco quando o teclado fecha: com texto digitado, o teclado do
+    // Android 13 (Samsung) reabre sozinho. A altura do teclado só chega até o Android 10 com
+    // windowSoftInputMode="adjustResize" no manifesto.
+    val tecladoAberto = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    SideEffect { estado.tecladoAberto = tecladoAberto }
     // Foco: anel de 3px na cor de acento por fora (.topo-mobile .campo-busca:focus-within)
     Row(
         modifier.fillMaxWidth().heightIn(min = 48.dp)

@@ -695,33 +695,10 @@ body {
 }
 .importar-zona-dica { font-size: 14px; color: var(--text-muted); }
 
-.importar-formatos {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
-}
-.importar-formato {
-    padding: 20px;
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
-    background: var(--bg-card);
-}
-.importar-formato h3 { margin: 0 0 8px; font-size: 15px; font-weight: 700; color: var(--text-main); }
-.importar-formato ul {
-    margin: 0;
-    padding-left: 18px;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    font-size: 14px;
-    color: var(--text-muted);
-}
-.importar-formato code,
 .importar-resumo-pasta {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
     color: var(--text-main);
 }
-.importar-formato code { font-size: 13px; }
 
 .importar-resumo {
     display: flex;
@@ -2312,7 +2289,6 @@ button.midia-arquivo-miniatura:hover { background: var(--primary-light); }
 }
 
 @media (max-width: 768px) {
-    .importar-formatos { grid-template-columns: 1fr; }
     .importar-zona { padding: 36px 16px; }
     .etapa-titulo { font-size: 20px; }
 }
@@ -2833,18 +2809,7 @@ input:checked + .toggle-slider:before { transform: translateX(24px); }
 
     .etapa-cabecalho { margin-bottom: 16px; }
 
-    /* Etapa 1: os cartões de formato viram um bloco recolhido */
-    .importar-formatos { display: none; }
     .importar-zona { padding: 32px 16px; }
-}
-
-.importar-formatos-celular { display: none; }
-@media (max-width: 768px) {
-    .importar-formatos-celular { display: block; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--bg-card); }
-    .importar-formatos-celular summary { display: flex; align-items: center; min-height: 48px; padding: 0 16px; font-size: 15px; font-weight: 600; cursor: pointer; }
-    .importar-formatos-celular div { display: flex; flex-direction: column; gap: 8px; padding: 0 16px 16px; font-size: 14px; color: var(--text-muted); }
-    .importar-formatos-celular strong { color: var(--text-main); }
-    .importar-formatos-celular code { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; }
 }
 
 .btn-menu-celular { display: none; }
