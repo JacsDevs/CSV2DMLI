@@ -91,7 +91,7 @@ export class ExportadorAndroid {
      *   chaveTemporaria?: boolean,
      *   modelo?: 'html'|'nativo',  // template WebView (padrão) ou nativo
      *   htmlBytes?: Uint8Array,           // modelo 'html': index.html
-     *   arquivosBase?: Map<string, Uint8Array>,  // modelo 'nativo': dados.json e config.json
+     *   arquivosBase?: Map<string, Uint8Array>,  // modelo 'nativo': dados.json, config.json e as mídias que vinham em base64
      *   midias: Map<string, Uint8Array|Blob>,  // File/Blob recomendado: não é copiado para a memória
      *   iconeBytes: Uint8Array,  // ícone do launcher e da ficha da loja (quadrado)
      *   logoBytes?: Uint8Array,  // modelo 'nativo': logo do cabeçalho (sem ele, usa o ícone)

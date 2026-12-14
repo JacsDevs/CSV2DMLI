@@ -177,7 +177,7 @@ class ExportadorHtmlCards extends ExportadorBase {
      */
     async exportarArquivosApp(opcoes = {}) {
         if (!this.db.bancoDados) throw new Error(_t('Banco de dados não gerado'));
-        const { montarDadosApp, montarConfigApp } = await import('./dadosApp.js');
+        const { montarDadosApp, montarConfigApp, separarMidiasEmbutidas } = await import('./dadosApp.js');
         let entradas, midias;
         try {
             entradas = await this.gerarScriptsDados(false, null, { comoDados: true });
@@ -188,8 +188,13 @@ class ExportadorHtmlCards extends ExportadorBase {
         }
         const te = new TextEncoder();
         const meta = opcoes.metadados || {};
+        const dados = montarDadosApp(entradas, { midias });
+        // Mídias em base64 (textos.json antigos) viram arquivos em assets/: o app nativo
+        // abre cada mídia pelo nome, e um data: como nome de arquivo derruba o app
+        const embutidas = separarMidiasEmbutidas(dados);
         return new Map([
-            ['dados.json', te.encode(JSON.stringify(montarDadosApp(entradas, { midias })))],
+            ...embutidas,
+            ['dados.json', te.encode(JSON.stringify(dados))],
             ['config.json', te.encode(JSON.stringify(montarConfigApp({
                 ...meta,
                 // Licença: mesma origem que a janela "Licença" do HTML (gerarHtml)
