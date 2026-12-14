@@ -10,7 +10,7 @@ const nomes = {
   busca: 'Busca', cards: 'Cards', lista: 'Lista', salvo: 'Salvo', 'salvo-marcado': 'SalvoMarcado', categorias: 'Categorias',
   ajustes: 'Ajustes', som: 'Som', pausa: 'Pausa', play: 'Play', fechar: 'Fechar', info: 'Info', chevron: 'Chevron',
   'seta-esquerda': 'Voltar', 'seta-direita': 'Avancar', 'seta-cima': 'SetaCima', acessibilidade: 'Acessibilidade', olho: 'Olho',
-  filtro: 'Filtro', 'filtro-ativo': 'FiltroAtivo', 'coluna-1': 'Coluna1', 'coluna-2': 'Coluna2',
+  filtro: 'Filtro', 'filtro-ativo': 'FiltroAtivo', 'coluna-1': 'Coluna1', 'coluna-2': 'Coluna2', 'sem-imagem': 'SemImagem',
 };
 const num = (v) => Number(v);
 const attr = (tag, a) => { const m = tag.match(new RegExp('\\s' + a + '="([^"]*)"')); return m ? m[1] : null; };

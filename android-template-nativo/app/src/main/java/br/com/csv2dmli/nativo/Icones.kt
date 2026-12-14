@@ -204,4 +204,12 @@ object Icones {
             Forma("M14.5,4h4a1.5,1.5 0 0 1 1.5,1.5v13a1.5,1.5 0 0 1 -1.5,1.5h-4a1.5,1.5 0 0 1 -1.5,-1.5v-13a1.5,1.5 0 0 1 1.5,-1.5z", contorno = 1f, preenche = false),
         )
     }
+    val SemImagem: DesenhoIcone by lazy {
+        DesenhoIcone.criar(
+            "SemImagem", 0f, 0f, 24f, 24f,
+            Forma("M6,5h12a2.5,2.5 0 0 1 2.5,2.5v9a2.5,2.5 0 0 1 -2.5,2.5h-12a2.5,2.5 0 0 1 -2.5,-2.5v-9a2.5,2.5 0 0 1 2.5,-2.5z", contorno = 1f, preenche = false),
+            Forma("M7.4,9.75a1.6,1.6 0 1,0 3.2,0a1.6,1.6 0 1,0 -3.2,0z", contorno = 1f, preenche = false),
+            Forma("M4 16.5l4.6-4.3a1 1 0 0 1 1.35 0L13 15l2.4-2.2a1 1 0 0 1 1.35 0L20 15.8", contorno = 1f, preenche = false),
+        )
+    }
 }

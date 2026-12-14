@@ -792,21 +792,36 @@
             .card:hover { box-shadow: var(--sombra-hover); transform: translateY(-2px); border-color: var(--cor-borda-forte); }
         }
         .card:active { transform: scale(0.99); }
+        /* Miniatura ao lado do texto: 84px de largura, 3:2 (56px de altura) com o texto em
+           1-2 linhas; se o texto for mais alto, estica até ficar quadrada (84px) e para aí,
+           centralizada. A caixa estica com o card e a imagem dentro dela fica entre 56 e 84px.
+           A imagem é absoluta para que a proporção da foto não mude a altura do card.
+           No app nativo: Cartao(), Verbete.kt */
         .card-media {
+            position: relative;
             flex: 0 0 84px;
             width: 84px;
-            aspect-ratio: 1 / 1;
+            align-self: stretch;
+            min-height: 56px;
             border-radius: var(--raio-sm);
             overflow: hidden;
-            background: var(--cor-superficie-2);
         }
         .card-media img {
+            position: absolute;
+            inset: 0;
+            margin: auto 0;
             width: 100%; height: 100%;
+            max-height: 84px;
             object-fit: cover;
             display: block;
+            border-radius: var(--raio-sm);
+            background: var(--cor-superficie-2);
             filter: saturate(0.88) contrast(0.96);
             transition: transform 0.4s ease;
         }
+        /* Card sem foto: área cinza no lugar da imagem, só no modo 2 colunas (bloco mobile);
+           nos demais modos o card fica só com o texto. Criada em criarCard(). */
+        .card-media.card-media-vazia { display: none; }
         @media (hover: hover) and (pointer: fine) {
             .card:hover .card-media img { transform: scale(1.04); }
         }
@@ -1790,7 +1805,19 @@
             body.visao-lista #linha-densidade { display: none; }
 
             body.densidade-2 .card { flex-direction: column-reverse; align-items: stretch; gap: 10px; padding: 10px; }
-            body.densidade-2 .card-media { flex: none; width: 100%; }
+            /* Imagem em cima, na largura do card, em 3:2 */
+            body.densidade-2 .card-media { flex: none; width: 100%; aspect-ratio: 3 / 2; min-height: 0; }
+            body.densidade-2 .card-media img { max-height: none; }
+            /* Sem foto: a mesma área 3:2, em cinza derivado do tema (acompanha o modo escuro),
+               com um ícone de imagem quase transparente. Todas as fileiras ficam alinhadas e a
+               ordem A–Z se mantém. No app nativo: AreaSemImagem(), Verbete.kt */
+            body.densidade-2 .card-media.card-media-vazia {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                background: color-mix(in srgb, var(--cor-texto) 7%, var(--cor-superficie));
+            }
+            .card-media-vazia .icone { width: 40px; height: 40px; color: var(--cor-texto); opacity: 0.16; --icone-traco: 1.1; }
             body.densidade-2 .card-termo { font-size: 1rem; }
             body.densidade-2 .card-traducao { font-size: 0.875rem; }
 
@@ -1917,7 +1944,7 @@
                 body.densidade-1 .grid-container:not(.modo-lista) { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
                 body.densidade-2 .grid-container:not(.modo-lista) { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
                 /* A imagem do card compacto nunca passa de 35% da altura da tela (em paisagem,
-                   quadrada na largura toda, sozinha ocupava a tela): recorta em vez de crescer */
+                   em 3:2 na largura toda, ainda ocuparia boa parte da tela): recorta em vez de crescer */
                 body.densidade-2 .card-media { max-height: 35vh; }
                 /* Mídias do verbete: 85% da largura é bom no celular; no tablet ficariam enormes.
                    2 colunas iguais numa faixa de no máximo 800px (em pé e deitado), alinhadas pelo
@@ -2000,6 +2027,7 @@
         <symbol id="ic-categorias" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" style="stroke-width: var(--icone-traco, 1)" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 6H20M12.5 12H20M12.5 18H20"/><g fill="currentColor" stroke="none"><circle cx="5" cy="6" r="1.1"/><circle cx="9" cy="12" r="1.1"/><circle cx="9" cy="18" r="1.1"/></g></g></symbol>
         <symbol id="ic-ajustes" viewBox="0 -960 960 960"><path d="M140-267.69q-8.54 0-14.27-5.73T120-287.69q0-8.54 5.73-14.27t14.27-5.73h140q8.54 0 14.27 5.73T300-287.69q0 8.54-5.73 14.27T280-267.69H140Zm0-384.62q-8.54 0-14.27-5.73T120-672.31q0-8.54 5.73-14.27t14.27-5.73h300q8.54 0 14.27 5.73t5.73 14.27q0 8.54-5.73 14.27t-14.27 5.73H140Zm420 504.62q-8.54 0-14.27-5.73T540-168v-239.38q0-8.54 5.73-14.27t14.27-5.73q8.54 0 14.27 5.73T580-407.38v99.69h240q8.54 0 14.27 5.73T840-287.69q0 8.54-5.73 14.27T820-267.69H580V-168q0 8.54-5.73 14.27T560-148Zm-160-192q-8.54 0-14.27-5.73T380-360v-240q0-8.54 5.73-14.27T400-620q8.54 0 14.27 5.73T420-600v80h400q8.54 0 14.27 5.73T840-500q0 8.54-5.73 14.27T820-480H420v120q0 8.54-5.73 14.27T400-340Zm240-312.31q-8.54 0-14.27-5.73T620-672.31V-792q0-8.54 5.73-14.27T640-812q8.54 0 14.27 5.73T660-792v99.69h160q8.54 0 14.27 5.73t5.73 14.27q0 8.54-5.73 14.27t-14.27 5.73H660v40q0 8.54-5.73 14.27T640-652.31Z"/></symbol>
         <symbol id="ic-som" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" style="stroke-width: var(--icone-traco, 1)" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 9.5h3l4.5-3.75v12.5L7.5 14.5h-3a.5.5 0 0 1-.5-.5v-4a.5.5 0 0 1 .5-.5z"/><path d="M15 9.25a3.75 3.75 0 0 1 0 5.5M17.5 6.5a7.5 7.5 0 0 1 0 11"/></g></symbol>
+        <symbol id="ic-sem-imagem" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" style="stroke-width: var(--icone-traco, 1)" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="9.75" r="1.6"/><path d="M4 16.5l4.6-4.3a1 1 0 0 1 1.35 0L13 15l2.4-2.2a1 1 0 0 1 1.35 0L20 15.8"/></g></symbol>
         <symbol id="ic-pausa" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" style="stroke-width: var(--icone-traco, 1)" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="5.5" width="3" height="13" rx="1"/><rect x="14" y="5.5" width="3" height="13" rx="1"/></g></symbol>
         <symbol id="ic-play" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" style="stroke-width: var(--icone-traco, 1)" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 5.8v12.4a.6.6 0 0 0 .92.5l9.5-6.2a.6.6 0 0 0 0-1L9.42 5.3a.6.6 0 0 0-.92.5z"/></g></symbol>
         <symbol id="ic-fechar" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" style="stroke-width: var(--icone-traco, 1)" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></g></symbol>
@@ -3876,6 +3904,8 @@
             if (atributo) urlsComFalha().add(atributo);
             if (img.src) urlsComFalha().add(img.src);
             const carrossel = conteiner.closest('.dict-media-carousel');
+            // Card cuja foto falhou: vira a área cinza, como os cards sem foto
+            if (conteiner.classList.contains('card-media')) { conteiner.replaceWith(criarAreaSemImagem()); return; }
             conteiner.remove();
             if (carrossel && !carrossel.querySelector('.dict-media-card')) carrossel.remove();
         }, true); // captura: o evento error de <img> não propaga
@@ -4237,6 +4267,9 @@
             } else {
                 card.innerHTML = `<div class="card-info"><span>${escaparTextoHtml(item.TERMO)}</span></div>`;
             }
+            // Sem foto: área cinza no lugar dela (aparece só no modo 2 colunas). Fica aqui e não
+            // no card.tmpl para valer também com um "Mini card" personalizado no editor.
+            if (!card.querySelector('.card-media')) card.appendChild(criarAreaSemImagem());
 
             card.addEventListener('click', () => abrirModal(item));
             card.addEventListener('keydown', (e) => {
@@ -4246,6 +4279,14 @@
                 }
             });
             return card;
+        }
+
+        function criarAreaSemImagem() {
+            const area = document.createElement('div');
+            area.className = 'card-media card-media-vazia';
+            area.setAttribute('aria-hidden', 'true');
+            area.innerHTML = '<svg class="icone"><use href="#ic-sem-imagem"></use></svg>';
+            return area;
         }
 
         function criarItemLinear(item) {
