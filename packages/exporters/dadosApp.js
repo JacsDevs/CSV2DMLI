@@ -130,6 +130,92 @@ export function montarDadosApp(entradas, opcoes = {}) {
     return { versao: VERSAO_DADOS_APP, entradas: convertidas };
 }
 
+// ─── Mídias embutidas (data: URI) ───────────────────────────────────────────
+// Textos estruturados antigos (textos.json do Programa para Tratamento de Mídias) podem trazer
+// o áudio das frases em base64 ("data:audio/mp3;base64,..."). O app nativo trata cada mídia
+// como um arquivo dos assets, e o Android encerra o app ao abrir um nome de arquivo acima de
+// 64 KB. Por isso cada data: vira um arquivo de verdade ("audio/embutido_<hash>.mp3") e o
+// dados.json fica só com o caminho.
+
+const PASTA_POR_TIPO = { audio: 'audio', image: 'foto', video: 'video' };
+const EXTENSAO_POR_MIME = {
+    'audio/mp3': 'mp3', 'audio/mpeg': 'mp3', 'audio/mpeg3': 'mp3', 'audio/x-mpeg-3': 'mp3',
+    'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/wave': 'wav', 'audio/ogg': 'ogg',
+    'audio/opus': 'opus', 'audio/mp4': 'm4a', 'audio/m4a': 'm4a', 'audio/x-m4a': 'm4a',
+    'audio/aac': 'aac', 'audio/webm': 'webm', 'audio/flac': 'flac',
+    'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif',
+    'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov', 'video/ogg': 'ogv',
+};
+
+// FNV-1a 32 bits: nome estável para o mesmo conteúdo (o mesmo áudio repetido vira um só arquivo)
+function hashTexto(s) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < s.length; i++) {
+        h ^= s.charCodeAt(i);
+        h = Math.imul(h, 0x01000193);
+    }
+    return (h >>> 0).toString(16).padStart(8, '0');
+}
+
+// "data:<mime>[;param][;base64],<dados>" → { mime, bytes }; null se não for um data: válido
+function decodificarDataUri(uri) {
+    const virgula = uri.indexOf(',');
+    if (!/^data:/i.test(uri) || virgula < 0) return null;
+    const cabecalho = uri.slice(5, virgula).split(';').map(p => p.trim().toLowerCase());
+    const mime = cabecalho[0] || 'application/octet-stream';
+    const corpo = uri.slice(virgula + 1);
+    try {
+        if (cabecalho.includes('base64')) {
+            const bin = atob(corpo.replace(/\s+/g, ''));
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            return { mime, bytes };
+        }
+        return { mime, bytes: new TextEncoder().encode(decodeURIComponent(corpo)) };
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Troca as mídias data: do resultado de montarDadosApp() por caminhos de arquivo.
+ * Altera [dados] e devolve os arquivos a gravar em assets/ (caminho → bytes). Uma mídia
+ * data: que não pode ser decodificada é removida (fica como mídia ausente no app).
+ * @param {{ entradas: Array<object> }} dados
+ * @returns {Map<string, Uint8Array>}
+ */
+export function separarMidiasEmbutidas(dados) {
+    const arquivos = new Map();
+    const caminhoDe = (valor) => {
+        if (typeof valor !== 'string' || !/^data:/i.test(valor)) return valor;
+        const decodificado = decodificarDataUri(valor);
+        if (!decodificado) return '';
+        const [tipo] = decodificado.mime.split('/');
+        const pasta = PASTA_POR_TIPO[tipo] || 'midia';
+        const ext = EXTENSAO_POR_MIME[decodificado.mime] || decodificado.mime.split('/')[1]?.replace(/[^a-z0-9]/g, '') || 'bin';
+        const caminho = `${pasta}/embutido_${hashTexto(valor)}.${ext}`;
+        if (!arquivos.has(caminho)) arquivos.set(caminho, decodificado.bytes);
+        return caminho;
+    };
+    for (const e of lista(dados && dados.entradas)) {
+        for (const p of lista(e.pronuncias)) p.arquivo = caminhoDe(p.arquivo);
+        e.pronuncias = lista(e.pronuncias).filter(p => p.arquivo);
+        for (const a of lista(e.acepcoes)) {
+            for (const x of lista(a.exemplos)) {
+                x.audios = lista(x.audios).map(caminhoDe).filter(Boolean);
+                x.audio = caminhoDe(x.audio) || '';
+            }
+            for (const i of lista(a.imagens)) i.arquivo = caminhoDe(i.arquivo);
+            a.imagens = lista(a.imagens).filter(i => i.arquivo);
+            a.videos = lista(a.videos).map(caminhoDe).filter(Boolean);
+            for (const t of lista(a.textos)) {
+                for (const f of lista(t.frases)) f.audio = caminhoDe(f.audio) || '';
+            }
+        }
+    }
+    return arquivos;
+}
+
 // Variáveis CSS do tema do projeto (coletarTemaExportacao em index.html) → nomes do config.json
 const CORES = {
     primaria: '--cor-primaria',

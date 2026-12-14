@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { montarDadosApp, montarConfigApp, VERSAO_DADOS_APP } from '../packages/exporters/dadosApp.js';
+import { montarDadosApp, montarConfigApp, separarMidiasEmbutidas, VERSAO_DADOS_APP } from '../packages/exporters/dadosApp.js';
 
 const entrada = {
     ID: 'e1', TERMO: 'yõ ~ yõtam', CLASSE: 'n.', CAMPO_SEMANTICO: 'Animais',
@@ -64,4 +64,44 @@ test('config: citação com o título em negrito, escapada; citação livre com 
     const livre = montarConfigApp({ referencia: 'Linha 1\nLinha 2' });
     assert.equal(livre.citacaoHtml, 'Linha 1<br>Linha 2');
     assert.equal(montarConfigApp({ referenciasHtml: '<p>Ref</p>' }).referenciasHtml, '<p>Ref</p>');
+});
+
+test('mídias em base64 (textos.json antigos) viram arquivos em assets/', () => {
+    const mp3 = Uint8Array.from([0x49, 0x44, 0x33, 4, 0, 0, 0xff, 0xfb]);
+    const b64 = (bytes) => btoa(String.fromCharCode(...bytes));
+    const dataMp3 = `data:audio/mp3;base64,${b64(mp3)}`;
+    const dataPng = `data:image/png;base64,${b64([0x89, 0x50, 0x4e, 0x47])}`;
+    const dados = montarDadosApp([{
+        ID: 'd', TERMO: 'dog',
+        SIGNIFICADOS: [{
+            TRADUCAO: 'cachorro',
+            EXEMPLOS: [{ TRANS: 'ex', TRAD: 'ex', AUDIO: dataMp3 }],
+            IMAGENS: [{ ARQUIVO: dataPng }],
+            TEXTOS_ESTRUTURADOS: [{ TITULO_BASE: 'T', VARIACOES: [{ FRASES: [
+                { ORIGINAL: 'um', TRADUCAO: 'um', AUDIO_ARQUIVO: dataMp3 },
+                { ORIGINAL: 'dois', TRADUCAO: 'dois', AUDIO_ARQUIVO: 'f2.mp3' },
+                { ORIGINAL: 'três', TRADUCAO: 'três', AUDIO_ARQUIVO: 'data:audio/mp3;base64,@@@' },
+            ] }] }],
+        }],
+    }]);
+    const arquivos = separarMidiasEmbutidas(dados);
+    const a = dados.entradas[0].acepcoes[0];
+    const [f1, f2, f3] = a.textos[0].frases.map(f => f.audio);
+    assert.match(f1, /^audio\/embutido_[0-9a-f]{8}\.mp3$/);
+    assert.equal(f2, 'audio/f2.mp3');
+    assert.equal(f3, '', 'base64 inválido: a frase fica sem áudio');
+    // O mesmo áudio repetido vira um só arquivo
+    assert.deepEqual(a.exemplos[0].audios, [f1]);
+    assert.equal(a.exemplos[0].audio, f1);
+    assert.match(a.imagens[0].arquivo, /^foto\/embutido_[0-9a-f]{8}\.png$/);
+    assert.equal(arquivos.size, 2);
+    assert.deepEqual([...arquivos.get(f1)], [...mp3]);
+    assert.ok(!JSON.stringify(dados).includes('data:'));
+});
+
+test('sem mídias em base64: nada muda', () => {
+    const dados = montarDadosApp([entrada]);
+    const antes = JSON.stringify(dados);
+    assert.equal(separarMidiasEmbutidas(dados).size, 0);
+    assert.equal(JSON.stringify(dados), antes);
 });
