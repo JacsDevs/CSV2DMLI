@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -205,15 +206,35 @@ private fun VideoEmbutido(caminho: String, acoes: AcoesMidia) {
     }
 }
 
-/**
- * Moldura das mídias do verbete (.dict-media-card): 85% da largura no celular, sem raio; no
- * tablet, no máximo 480dp (max-width: 480px no HTML), senão a imagem ocuparia a tela.
- */
+/** Moldura de uma mídia do verbete (.dict-media-card), sem raio; a largura vem de [GradeMidias]. */
 @Composable
 private fun MolduraMidia(modifier: Modifier = Modifier, conteudo: @Composable () -> Unit) {
     val p = LocalPaleta.current
-    val limite = if (LocalJanela.current.faixa.tablet) Modifier.widthIn(max = 480.dp) else Modifier
-    Column(modifier.fillMaxWidth(0.85f).then(limite).background(p.superficie).border(1.dp, p.borda)) { conteudo() }
+    Column(modifier.background(p.superficie).border(1.dp, p.borda)) { conteudo() }
+}
+
+/**
+ * Mídias do verbete (.dict-media-carousel). No celular, uma por linha com 85% da largura. No
+ * tablet, 2 colunas iguais numa faixa de no máximo 800dp (em pé e deitado), alinhadas pelo topo
+ * e na proporção natural de cada uma; uma mídia sozinha (ou a última, se ímpar) fica com a
+ * largura de uma coluna.
+ */
+@Composable
+private fun <T> GradeMidias(itens: List<T>, item: @Composable (T, Modifier) -> Unit) {
+    if (!LocalJanela.current.faixa.tablet) {
+        Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            itens.forEach { item(it, Modifier.fillMaxWidth(0.85f)) }
+        }
+        return
+    }
+    Column(Modifier.padding(top = 14.dp).widthIn(max = 800.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        itens.chunked(2).forEach { par ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+                par.forEach { item(it, Modifier.weight(1f)) }
+                if (par.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
 }
 
 // ─── Card (card.tmpl) ──────────────────────────────────────────────────────────
@@ -433,25 +454,21 @@ private fun Sentido(a: Acepcao, numero: String, acoes: AcoesMidia, navegar: (Tel
         }
         val imagens = a.imagens.filter { acoes.midias.existe(it.arquivo) }
         if (imagens.isNotEmpty()) {
-            Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                imagens.forEach { img ->
-                    MolduraMidia(Modifier.tocavel(0.99f, descricao = img.legenda.ifBlank { "Ampliar imagem" }) { navegar(Tela.Foto(img.arquivo, img.legenda)) }) {
-                        Box(Modifier.padding(10.dp)) { ImagemNatural(img.arquivo, acoes.midias, img.legenda) }
-                        if (img.legenda.isNotBlank()) {
-                            Text(
-                                textoFormatado(img.legenda), color = p.textoSecundario, fontSize = 14.sp, textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 12.dp),
-                            )
-                        }
+            GradeMidias(imagens) { img, largura ->
+                MolduraMidia(largura.tocavel(0.99f, descricao = img.legenda.ifBlank { "Ampliar imagem" }) { navegar(Tela.Foto(img.arquivo, img.legenda)) }) {
+                    Box(Modifier.padding(10.dp)) { ImagemNatural(img.arquivo, acoes.midias, img.legenda) }
+                    if (img.legenda.isNotBlank()) {
+                        Text(
+                            textoFormatado(img.legenda), color = p.textoSecundario, fontSize = 14.sp, textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 12.dp),
+                        )
                     }
                 }
             }
         }
         val videos = a.videos.filter { acoes.midias.existe(it) }
         if (videos.isNotEmpty()) {
-            Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                videos.forEach { v -> MolduraMidia { Box(Modifier.padding(10.dp)) { VideoEmbutido(v, acoes) } } }
-            }
+            GradeMidias(videos) { v, largura -> MolduraMidia(largura) { Box(Modifier.padding(10.dp)) { VideoEmbutido(v, acoes) } } }
         }
         // Notas (.dict-extra)
         if (a.extras.isNotEmpty()) {

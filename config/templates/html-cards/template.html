@@ -1919,8 +1919,12 @@
                 /* A imagem do card compacto nunca passa de 35% da altura da tela (em paisagem,
                    quadrada na largura toda, sozinha ocupava a tela): recorta em vez de crescer */
                 body.densidade-2 .card-media { max-height: 35vh; }
-                /* Mídia do verbete: 85% da largura é bom no celular; no tablet ficaria enorme */
-                .dict-media-card { max-width: 480px; }
+                /* Mídias do verbete: 85% da largura é bom no celular; no tablet ficariam enormes.
+                   2 colunas iguais numa faixa de no máximo 800px (em pé e deitado), alinhadas pelo
+                   topo e na proporção natural; uma sozinha (ou a última, se ímpar) ocupa uma coluna.
+                   No app nativo: GradeMidias(), Verbete.kt */
+                .dict-media-carousel { display: grid; grid-template-columns: 1fr 1fr; align-items: start; max-width: 800px; }
+                .dict-media-card { width: auto; min-width: 0; }
 
                 /* Painéis que sobem da base (Ajustes, Acessibilidade, Mídias): no máximo 640px, como
                    no app nativo (Folha), mas encostados à direita em vez de centralizados */
