@@ -41,7 +41,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -55,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -241,9 +244,10 @@ private fun <T> GradeMidias(itens: List<T>, item: @Composable (T, Modifier) -> U
 
 /**
  * Card do termo: [categoria] (só em Salvos), termo e pronúncia, tradução, classe (com
- * Detalhes) e a imagem à direita; [compacto] (escolha "2" do seletor, body.densidade-2 do HTML):
- * a imagem em cima (column-reverse) e o texto menor. [alturaImagem]: no tablet, a altura da
- * imagem do compacto (recortada); null = quadrada na largura do card.
+ * Detalhes) e a imagem à direita, entre 3:2 e 1:1 conforme a altura do texto (LinhaComMiniatura);
+ * [compacto] (escolha "2" do seletor, body.densidade-2 do HTML): a imagem em cima, em 3:2, e o
+ * texto menor; sem foto, a área cinza no lugar dela (AreaSemImagem). [alturaImagem]: no tablet,
+ * a altura da imagem do compacto (recortada); null = 3:2 na largura do card.
  */
 @Composable
 fun Cartao(
@@ -290,24 +294,62 @@ fun Cartao(
         }
         if (compacto) {
             Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                val tamanho = if (alturaImagem != null) Modifier.fillMaxWidth().height(alturaImagem) else Modifier.fillMaxWidth().aspectRatio(3f / 2f)
                 if (imagem != null) {
-                    val tamanho = if (alturaImagem != null) Modifier.fillMaxWidth().height(alturaImagem) else Modifier.fillMaxWidth().aspectRatio(1f)
                     ImagemMidia(
                         imagem, acoes.midias, tamanho.clip(RoundedCornerShape(Raios.pequeno)), 400,
                         filtro = saturacao(0.88f),
                     )
+                } else {
+                    AreaSemImagem(tamanho.clip(RoundedCornerShape(Raios.pequeno)))
                 }
                 texto(Modifier.fillMaxWidth())
             }
         } else {
             // 1 dp a mais: no HTML a borda de 1 px do .card fica fora do padding
-            Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                texto(Modifier.weight(1f))
-                if (imagem != null) {
-                    ImagemMidia(imagem, acoes.midias, Modifier.size(84.dp).clip(RoundedCornerShape(Raios.pequeno)), 300, filtro = saturacao(0.88f))
-                }
-            }
+            LinhaComMiniatura(
+                Modifier.padding(15.dp),
+                texto = { texto(Modifier) },
+                miniatura = imagem?.let { { ImagemMidia(it, acoes.midias, Modifier.clip(RoundedCornerShape(Raios.pequeno)), 300, filtro = saturacao(0.88f)) } },
+            )
         }
+    }
+}
+
+/**
+ * Card deitado: texto à esquerda e miniatura de 84 dp à direita, os dois centralizados na altura.
+ * A miniatura acompanha a altura do texto: 3:2 (56 dp) com texto curto, crescendo até 1:1 (84 dp)
+ * quando ele quebra em mais linhas, e para aí. No HTML: .card-media (template.html).
+ */
+@Composable
+private fun LinhaComMiniatura(modifier: Modifier, texto: @Composable () -> Unit, miniatura: (@Composable () -> Unit)?) {
+    Layout(content = { texto(); miniatura?.invoke() }, modifier = modifier) { medidas, c ->
+        val larguraMini = 84.dp.roundToPx()
+        val vao = 14.dp.roundToPx()
+        val temMini = medidas.size > 1
+        val larguraTexto = if (temMini) (c.maxWidth - larguraMini - vao).coerceAtLeast(0) else c.maxWidth
+        val t = medidas[0].measure(Constraints(minWidth = larguraTexto, maxWidth = larguraTexto))
+        val m = if (temMini) {
+            medidas[1].measure(Constraints.fixed(larguraMini, t.height.coerceIn(56.dp.roundToPx(), larguraMini)))
+        } else null
+        val altura = maxOf(t.height, m?.height ?: 0).coerceIn(c.minHeight, c.maxHeight)
+        layout(c.maxWidth, altura) {
+            t.place(0, (altura - t.height) / 2)
+            m?.place(c.maxWidth - larguraMini, (altura - m.height) / 2)
+        }
+    }
+}
+
+/**
+ * Card compacto sem foto: área cinza (7% da cor do texto sobre a superfície, acompanha o tema)
+ * com um ícone de imagem quase transparente, no tamanho da foto. Decorativa: sem descrição.
+ * No HTML: .card-media-vazia (template.html).
+ */
+@Composable
+private fun AreaSemImagem(modifier: Modifier) {
+    val p = LocalPaleta.current
+    Box(modifier.background(lerp(p.superficie, p.texto, 0.07f)), contentAlignment = Alignment.Center) {
+        Icone(Icones.SemImagem, p.texto.copy(alpha = 0.16f), 40.dp, traco = 1.1f)
     }
 }
 

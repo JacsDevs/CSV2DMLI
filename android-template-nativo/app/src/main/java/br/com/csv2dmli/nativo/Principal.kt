@@ -1042,11 +1042,11 @@ private fun LinhaCards(
     entradas: List<Entrada>, colunas: Int, compacto: Boolean, detalhes: Boolean, mostrarCategoria: Boolean, acoes: AcoesMidia,
     abrir: (Entrada) -> Unit,
 ) {
-    // Tablet: a imagem do card compacto não passa de 35% da altura da janela (no HTML,
-    // body.densidade-2 .card-media { max-height: 35vh }); recorta em vez de crescer
+    // Tablet: a imagem do card compacto (3:2 na largura do card) não passa de 35% da altura da
+    // janela (no HTML, body.densidade-2 .card-media { max-height: 35vh }); recorta em vez de crescer
     val janela = LocalJanela.current
     val alturaImagem = if (compacto && janela.faixa.tablet) {
-        minOf(larguraDoCard(janela, colunas) - 22.dp, (janela.alturaDp * 0.35f).dp)
+        minOf((larguraDoCard(janela, colunas) - 22.dp) * 2f / 3f, (janela.alturaDp * 0.35f).dp)
     } else null
     Row(
         Modifier.fillMaxWidth().height(IntrinsicSize.Max).padding(top = 12.dp),
