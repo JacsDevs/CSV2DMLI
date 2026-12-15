@@ -5220,6 +5220,13 @@
             let guardaAtiva = false;   // a entrada extra está no topo do histórico
             let ignorarPop = false;    // o próximo popstate é o nosso history.back()
 
+            // O history.back() que tira a entrada extra não pode devolver a rolagem guardada no
+            // histórico: em 'auto' o navegador volta a página para onde estava quando a janela
+            // abriu e desfaz a rolagem iniciada ao fechá-la (ex.: tocar numa categoria da tela
+            // Categorias, que fecha a tela e rola até o título). O modo vale por entrada e é
+            // copiado pelo pushState, então é definido já na entrada inicial.
+            try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (_) {}
+
             function sincronizar() {
                 if (ignorarPop) return; // espera o history.back() pendente assentar
                 const aberta = !!camadaDoTopo();
