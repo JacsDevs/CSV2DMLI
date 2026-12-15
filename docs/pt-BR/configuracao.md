@@ -8,6 +8,7 @@ O `configuracao.txt` fica na raiz da pasta do projeto e guarda as opções do di
 - Linhas que começam com `#` são comentários e são ignoradas.
 - Maiúsculas e acentos no nome da chave não fazem diferença (`Versao` e `Versão` funcionam igual).
 - Chaves desconhecidas são ignoradas.
+- Com a mesma chave em duas linhas, vale a última. A exceção é `Tipo de relacao`, que tem uma linha por tipo.
 
 ```
 # Exemplo
@@ -60,6 +61,21 @@ Montam a citação do dicionário mostrada no site e no aplicativo.
 | Chave | Valor |
 |---|---|
 | `Embutir midias no HTML` | `sim` ou `nao`. Com `sim`, o site é gerado como um arquivo único, mais fácil de enviar, mas maior. |
+
+## Relações
+
+Tipos de relação entre entradas (coluna `ITENS_RELACIONADOS`, veja [Relações entre entradas](colunas-do-csv.md#relações-entre-entradas)). A chave se repete, uma linha por tipo:
+
+```
+Tipo de relacao = código : como aparece | como aparece do outro lado
+```
+
+| Exemplo | Efeito |
+|---|---|
+| `Tipo de relacao = classificador : Classificador de \| Classificadores` | Cria o tipo `classificador`. Na entrada em que a relação é gravada aparece "Classificador de"; na outra, "Classificadores". |
+| `Tipo de relacao = sinonimo : Sin.` | Troca o nome de um tipo sugerido. Sem `\|`, aparece igual nas duas entradas. |
+
+O código vem antes do primeiro `:` e usa letras minúsculas sem acento, números e `_`. Os tipos sugeridos valem sem estar no arquivo. Também se aceita a chave `Nova relacao`. O Programa para Tratamento de Mídias grava essas linhas pela tela Tipos de relação.
 
 ## Dica
 

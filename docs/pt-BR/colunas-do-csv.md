@@ -53,31 +53,59 @@ Os nomes das colunas precisam ser escritos exatamente como abaixo, em maiúscula
 
 Uma entrada pode apontar para outras: sinônimos, antônimos, formas variantes, derivados e assim por diante. No HTML e no app, o termo relacionado vira um link para o verbete dele. No PDF, ele aparece com a página onde está.
 
-1. Cada linha recebe um código fixo na coluna `ID`: a letra `e` seguida de 6 letras ou números, por exemplo `e7kq2xm`. O código nunca muda, mesmo que a entrada mude de lugar ou de grafia. O Programa para Tratamento de Mídias gera esses códigos sozinho.
+1. Cada linha recebe um código fixo na coluna `ID`: a letra `e` seguida de 6 letras ou números, por exemplo `e7kq2xm`. O código nunca muda, mesmo que a entrada mude de lugar ou de grafia. O Programa para Tratamento de Mídias gera esses códigos sozinho. Uma planilha que já numerava as linhas (`1`, `2`, `3`…) pode usar esses números como código.
 2. Em `ITENS_RELACIONADOS`, escreva `tipo:código` para cada relação, separando com `|`. Exemplo: `sinonimo:e7kq2xm | forma_variante:e4hmpqr`.
-3. Um código sem tipo vale **Veja também**. Um texto que não é código (por exemplo, `kaxi`) aparece como está, sem link, como antes.
+3. Um código sem tipo vale **Veja também** (só o código como `e7kq2xm`; com números, escreva `veja:12`, porque um número sozinho é texto). Um texto que não é código (por exemplo, `kaxi`) aparece como está, sem link, como antes.
 
 A relação é escrita em **uma** das entradas. O dicionário mostra os dois lados: se `pira` diz `forma_variante:` com o código de `kaxi`, o verbete de `kaxi` mostra **Formas variantes: pira**. Quando várias linhas formam uma entrada só (acepções), valem as relações de todas elas.
 
-| Tipo | Como aparece | Do outro lado |
-|---|---|---|
-| `veja` | Veja também | Veja também |
-| `sinonimo` | Sinônimo de | Sinônimo de |
-| `antonimo` | Antônimo de | Antônimo de |
-| `nao_confundir` | Não confundir com | Não confundir com |
-| `forma_variante` | Forma variante de | Formas variantes |
-| `derivado` | Derivado de | Derivados |
-| `diminutivo` | Diminutivo de | Diminutivos |
-| `composto` | Forma parte do composto | Componentes |
-| `tipo_de` | É um tipo de | Tipos |
-| `parte_de` | Parte de | Partes |
+Escreva a relação na entrada mais específica, secundária ou derivada: `rosa` diz `tipo_de:` com o código de `flor`, e `flor` mostra **Tipos: rosa**.
 
-Para criar tipos ou mudar os nomes que aparecem, ponha um `relacoes.txt` na raiz da pasta, uma linha por tipo:
+| Grupo | Tipo | Como aparece | Do outro lado |
+|---|---|---|---|
+| Sentido | `veja` | Veja também | Veja também |
+| | `sinonimo` | Sinônimo de | Sinônimo de |
+| | `antonimo` | Antônimo de | Antônimo de |
+| | `comparar` | Compare com | Compare com |
+| | `tipo_de` | É um tipo de | Tipos |
+| | `co_hiponimo` | Do mesmo tipo que | Do mesmo tipo que |
+| | `parte_de` | Parte de | Partes |
+| | `dominio` | Termo do campo de | Termos do campo |
+| Forma e grafia | `nao_confundir` | Não confundir com | Não confundir com |
+| | `forma_variante` | Forma variante de | Formas variantes |
+| | `variante_ortografica` | Variante ortográfica de | Variante ortográfica de |
+| | `homonimo` | Homônimo de | Homônimo de |
+| | `abreviatura` | Abreviatura de | Abreviaturas |
+| | `sigla` | Sigla de | Siglas |
+| | `simbolo` | Símbolo de | Símbolos |
+| | `aportuguesamento` | Forma aportuguesada de | Formas aportuguesadas |
+| Morfologia | `forma_flexionada` | Forma flexionada de | Formas flexionadas |
+| | `derivado` | Derivado de | Derivados |
+| | `composto` | Forma parte do composto | Componentes |
+| | `diminutivo` | Diminutivo de | Diminutivos |
+| | `aumentativo` | Aumentativo de | Aumentativos |
+| | `superlativo` | Superlativo de | Superlativos |
+| | `coletivo` | Coletivo de | Coletivos |
+| | `gentilico` | Gentílico de | Gentílicos |
+| Origem | `cognato` | Cognato de | Cognato de |
+| | `forma_arcaica` | Forma arcaica de | Formas arcaicas |
+| | `eponimo` | Vem do nome de | Deu nome a |
+| | `calco` | Calco de | Calcos |
+| Uso | `variante_regional` | Variante regional de | Variante regional de |
+| | `registro` | Variante de registro de | Variantes de registro |
+| | `nome_popular` | Nome popular de | Nomes populares |
+| | `eufemismo` | Eufemismo de | Eufemismos |
+| | `disfemismo` | Disfemismo de | Disfemismos |
+| | `prefira` | Prefira | Em lugar de |
+| | `expressao` | Aparece na expressão | Palavras da expressão |
+| | `colocacao` | Combina com | Combina com |
+
+Para criar tipos ou mudar os nomes que aparecem, use a chave `Tipo de relacao` do [configuracao.txt](configuracao.md#relações), uma linha por tipo:
 
 ```
-# código = como aparece | como aparece do outro lado
-sinonimo = Sin.
-classificador = Classificador de | Classificadores
+# Tipo de relacao = código : como aparece | como aparece do outro lado
+Tipo de relacao = sinonimo : Sin.
+Tipo de relacao = classificador : Classificador de | Classificadores
 ```
 
 Sem a parte depois do `|`, o tipo aparece igual dos dois lados. O código usa letras minúsculas sem acento, números e `_`.

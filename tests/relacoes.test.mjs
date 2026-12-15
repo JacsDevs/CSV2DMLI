@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import {
-    ehId, lerItens, interpretarRelacoesTxt, ligarRelacoes, gruposDeRelacoes, textoDasRelacoes, TIPOS_SUGERIDOS,
+    ehId, lerItens, interpretarTiposRelacao, linhasTipoRelacao,
+    ligarRelacoes, gruposDeRelacoes, textoDasRelacoes, TIPOS_SUGERIDOS,
 } from '../packages/core/relacoes.js';
 import ConstrutorBancoDados from '../packages/core/construtorBancoDados.js';
 import ExportadorTypst from '../packages/exporters/exportadorTypst.js';
@@ -16,7 +17,14 @@ const A = 'e2aaaaa', B = 'e3aaaaa', C = 'e4aaaaa', D = 'e5aaaaa';
 
 test('formato do ID e leitura dos itens (mesmas regras do TRATAR MÍDIAS)', () => {
     assert.ok(ehId('e7kq2xm'));
-    for (const invalido of ['E7kq2xm', 'e7kq2x', 'e0abcde', 'SEM-EX', '', '12']) assert.ok(!ehId(invalido), invalido);
+    for (const invalido of ['E7kq2xm', 'e7kq2x', 'e0abcde', 'SEM-EX', '', '1.5', '-3', '12a']) assert.ok(!ehId(invalido), invalido);
+    // ID simples (só dígitos): vale com tipo; sozinho é texto
+    for (const simples of ['1', '12', '007']) assert.ok(ehId(simples), simples);
+    assert.deepEqual(lerItens('veja:12 | sinonimo : 3 | 12'), [
+        { tipo: 'veja', id: '12', texto: 'veja:12' },
+        { tipo: 'sinonimo', id: '3', texto: 'sinonimo : 3' },
+        { texto: '12' },
+    ]);
     assert.deepEqual(lerItens(` sinonimo:${A} | ${B} | kaxi | ver: kaxi | sinonimo : ${C} | nan |`), [
         { tipo: 'sinonimo', id: A, texto: `sinonimo:${A}` },
         { tipo: 'veja', id: B, texto: B },
@@ -26,16 +34,30 @@ test('formato do ID e leitura dos itens (mesmas regras do TRATAR MÍDIAS)', () =
     ]);
 });
 
-test('relacoes.txt soma aos sugeridos, sobrescreve rótulos e avisa linhas inválidas', () => {
-    const { tipos, avisos } = interpretarRelacoesTxt('# comentário\nsinonimo = Sin.\nclassificador = Classificador de | Classificadores\nRuim = X\nsem igual\nvazio =\n');
+test('configuracao.txt: "Tipo de relacao" repetida soma aos sugeridos, troca rótulos e avisa linhas inválidas', () => {
+    const config = 'Titulo-HTML=Dic = X\n# Tipo de relacao = comentado : X\r\n'
+        + 'Tipo de relacao = sigla : Sigla de | Siglas\n'
+        + 'NOVA_RELAÇÃO=classificador:Classificador de: tipo | Classificadores\n'
+        + 'tipo de relação = sinonimo : Sin.\n'
+        + 'Tipo de relacao = sem dois pontos\nTipo de relacao = Ruim : X\nTipo de relacao = vazio :\n';
+    assert.deepEqual(linhasTipoRelacao(config).map(l => l.n), [3, 4, 5, 6, 7, 8]);
+    const { tipos, avisos } = interpretarTiposRelacao(config);
     const por = Object.fromEntries(tipos.map(t => [t.codigo, t]));
-    assert.equal(por.sinonimo.rotulo, 'Sin.');
-    assert.equal(por.classificador.inverso, 'Classificadores');
+    assert.equal(por.sigla.rotulo, 'Sigla de');
+    assert.equal(por.sigla.inverso, 'Siglas');
+    assert.equal(por.classificador.rotulo, 'Classificador de: tipo');
     assert.equal(por.classificador.simetrica, false);
+    assert.equal(por.sinonimo.rotulo, 'Sin.');
+    assert.equal(por.sinonimo.simetrica, true);
+    assert.equal(por.sinonimo.grupo, 'Sentido');
     assert.equal(por.veja.rotulo, 'Veja também');
+    assert.equal(por.comentado, undefined);
     assert.equal(avisos.length, 3);
-    assert.match(avisos[0], /linha 4/);
+    assert.match(avisos[0], /^configuracao\.txt, linha 6: falta o “:”/);
+    // a ordem dos tipos (ordem de exibição) começa pelos sugeridos
+    assert.deepEqual(tipos.slice(0, 2).map(t => t.codigo), ['veja', 'sinonimo']);
     assert.equal(TIPOS_SUGERIDOS.find(t => t.codigo === 'diminutivo').inverso, 'Diminutivos');
+    assert.equal(interpretarTiposRelacao('').tipos.length, TIPOS_SUGERIDOS.length);
 });
 
 function entradas() {
@@ -110,6 +132,19 @@ test('construtor junta as relações das acepções e guarda o texto cru para o 
     assert.equal(kaxi.ACEPCOES.length, 2);
     assert.deepEqual(kaxi.RELACOES_SAIDA.map(r => r.tipo), ['sinonimo', 'forma_variante']);
     assert.equal(kaxi.ITENS_RELACIONADOS, `sinonimo:${B} | forma_variante:${C}`);
+    assert.deepEqual(db.metadados.avisosRelacoes, []);
+});
+
+test('planilha com IDs simples (1, 2, 3…): "tipo:N" liga as entradas; número solto fica como texto', () => {
+    const vfs = { obterArquivo: () => null, textosExtra: {} };
+    const db = new ConstrutorBancoDados(vfs).normalizarDados([
+        linha({ ID: '1', ITENS_RELACIONADOS: 'sinonimo:2 | 3' }, 'kaxi'),
+        linha({ ID: '2' }, 'pira'),
+        linha({ ID: '3' }, 'tawa'),
+    ], true);
+    const kaxi = porTermo(db, 'kaxi');
+    assert.deepEqual(kaxi.RELACOES_SAIDA, [{ tipo: 'sinonimo', alvo: porTermo(db, 'pira').ID }]);
+    assert.deepEqual(kaxi.RELACOES_TEXTO, ['3']);
     assert.deepEqual(db.metadados.avisosRelacoes, []);
 });
 

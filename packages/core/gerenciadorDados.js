@@ -4,7 +4,7 @@ import ConstrutorBancoDados from './construtorBancoDados.js';
 import { buscaFuzzy } from './helpers.js';
 import { renderizarReferenciasAbnt } from './bibliografiaAbnt.js';
 import { identificarLicenca } from './licencas.js';
-import { interpretarRelacoesTxt, TIPOS_SUGERIDOS } from './relacoes.js';
+import { interpretarTiposRelacao, linhasTipoRelacao, TIPOS_SUGERIDOS } from './relacoes.js';
 
 /**
  * Gerencia o carregamento e o armazenamento de todos os dados da aplicação,
@@ -37,8 +37,9 @@ export default class GerenciadorDados {
         this.nomeArquivoLicenca = 'licenca.txt';
         this.licencaUrl = '';
         this.alfabetoCustomizado = '';
-        // Tipos de relação entre entradas: os sugeridos + os do relacoes.txt da pasta (ver relacoes.js)
-        this.relacoesTxt = '';
+        // Tipos de relação entre entradas: os sugeridos + os das linhas "Tipo de relacao" do
+        // configuracao.txt (ver relacoes.js)
+        this.relacoesConfiguracao = ''; // só as linhas "Tipo de relacao = …" do configuracao.txt
         this.tiposRelacao = TIPOS_SUGERIDOS.map(t => ({ ...t }));
         this.avisosRelacoes = [];
         // Ícone do app (launcher Android e ficha da Play Store): quadrado, 512×512
@@ -351,10 +352,13 @@ export default class GerenciadorDados {
         return renderizarReferenciasAbnt(this.bibliografiaBib, formato);
     }
     setAlfabetoCustomizado(conteudo) { this.alfabetoCustomizado = conteudo; }
-    /** relacoes.txt: tipos de relação da pasta, somados aos sugeridos. Devolve os avisos de linhas inválidas. */
-    setRelacoesTxt(conteudo) {
-        this.relacoesTxt = conteudo || '';
-        const { tipos, avisos } = interpretarRelacoesTxt(this.relacoesTxt);
+    /**
+     * configuracao.txt: guarda só as linhas "Tipo de relacao" (vão para o projeto.json) e recalcula os
+     * tipos. Os avisos citam as linhas do arquivo recebido. Devolve os avisos de linhas inválidas.
+     */
+    setRelacoesConfiguracao(configuracaoTxt) {
+        this.relacoesConfiguracao = linhasTipoRelacao(configuracaoTxt).map(l => `Tipo de relacao = ${l.valor}`).join('\n');
+        const { tipos, avisos } = interpretarTiposRelacao(configuracaoTxt || '');
         this.tiposRelacao = tipos;
         avisos.forEach(a => console.warn(`⚠️ ${a}`));
         return avisos;
@@ -468,7 +472,7 @@ export default class GerenciadorDados {
         if (projeto.nomeArquivoLicenca) this.nomeArquivoLicenca = projeto.nomeArquivoLicenca;
         if (projeto.licencaUrl) this.licencaUrl = projeto.licencaUrl;
         if (projeto.alfabetoCustomizado) this.alfabetoCustomizado = projeto.alfabetoCustomizado;
-        if (projeto.relacoesTxt) this.setRelacoesTxt(projeto.relacoesTxt);
+        if (projeto.relacoesConfiguracao) this.setRelacoesConfiguracao(projeto.relacoesConfiguracao);
         if (projeto.citacao) this.configurador.mesclarConfigLocal({ metadados: { citacao: projeto.citacao } });
         this._reconstruirBanco();
         console.log('📦 Projeto restaurado de projeto.json');
@@ -501,7 +505,7 @@ export default class GerenciadorDados {
         this.nomeArquivoLicenca = 'licenca.txt';
         this.licencaUrl = '';
         this.alfabetoCustomizado = '';
-        this.setRelacoesTxt('');
+        this.setRelacoesConfiguracao('');
         this.vfs.limpar();
         console.log('🧹 Dados limpos com sucesso.');
     }
@@ -563,7 +567,7 @@ export default class GerenciadorDados {
                 nomeArquivoLicenca: this.nomeArquivoLicenca,
                 licencaUrl: this.licencaUrl,
                 alfabetoCustomizado: this.alfabetoCustomizado,
-                relacoesTxt: this.relacoesTxt,
+                relacoesConfiguracao: this.relacoesConfiguracao,
                 citacao: this.configurador.getConfig().metadados?.citacao,
                 geradoEm: new Date().toISOString()
             };
