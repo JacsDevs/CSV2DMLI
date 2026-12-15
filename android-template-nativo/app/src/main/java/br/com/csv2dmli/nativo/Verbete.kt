@@ -43,7 +43,13 @@ import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasurePolicy
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -323,21 +329,52 @@ fun Cartao(
  */
 @Composable
 private fun LinhaComMiniatura(modifier: Modifier, texto: @Composable () -> Unit, miniatura: (@Composable () -> Unit)?) {
-    Layout(content = { texto(); miniatura?.invoke() }, modifier = modifier) { medidas, c ->
-        val larguraMini = 84.dp.roundToPx()
-        val vao = 14.dp.roundToPx()
+    Layout(content = { texto(); miniatura?.invoke() }, modifier = modifier, measurePolicy = MedidaLinhaComMiniatura)
+}
+
+/**
+ * Medida de LinhaComMiniatura. A altura intrínseca é declarada aqui porque a fileira de cards usa
+ * height(IntrinsicSize.Max): sem isso o Compose somaria a altura natural do bitmap da miniatura
+ * (Image com fillMaxSize), e o card ficava com um vão embaixo assim que a foto carregava.
+ */
+private object MedidaLinhaComMiniatura : MeasurePolicy {
+    private const val LARGURA_MINI = 84
+    private const val ALTURA_MIN_MINI = 56
+    private const val VAO = 14
+
+    override fun MeasureScope.measure(medidas: List<Measurable>, c: Constraints): MeasureResult {
+        val larguraMini = LARGURA_MINI.dp.roundToPx()
         val temMini = medidas.size > 1
-        val larguraTexto = if (temMini) (c.maxWidth - larguraMini - vao).coerceAtLeast(0) else c.maxWidth
+        val larguraTexto = if (temMini) (c.maxWidth - larguraMini - VAO.dp.roundToPx()).coerceAtLeast(0) else c.maxWidth
         val t = medidas[0].measure(Constraints(minWidth = larguraTexto, maxWidth = larguraTexto))
         val m = if (temMini) {
-            medidas[1].measure(Constraints.fixed(larguraMini, t.height.coerceIn(56.dp.roundToPx(), larguraMini)))
+            medidas[1].measure(Constraints.fixed(larguraMini, t.height.coerceIn(ALTURA_MIN_MINI.dp.roundToPx(), larguraMini)))
         } else null
         val altura = maxOf(t.height, m?.height ?: 0).coerceIn(c.minHeight, c.maxHeight)
-        layout(c.maxWidth, altura) {
+        return layout(c.maxWidth, altura) {
             t.place(0, (altura - t.height) / 2)
             m?.place(c.maxWidth - larguraMini, (altura - m.height) / 2)
         }
     }
+
+    private fun IntrinsicMeasureScope.altura(medidas: List<IntrinsicMeasurable>, largura: Int, max: Boolean): Int {
+        val larguraMini = LARGURA_MINI.dp.roundToPx()
+        val temMini = medidas.size > 1
+        val larguraTexto = if (temMini) (largura - larguraMini - VAO.dp.roundToPx()).coerceAtLeast(0) else largura
+        val t = if (max) medidas[0].maxIntrinsicHeight(larguraTexto) else medidas[0].minIntrinsicHeight(larguraTexto)
+        return if (temMini) maxOf(t, ALTURA_MIN_MINI.dp.roundToPx()) else t
+    }
+
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(medidas: List<IntrinsicMeasurable>, width: Int) = altura(medidas, width, false)
+    override fun IntrinsicMeasureScope.maxIntrinsicHeight(medidas: List<IntrinsicMeasurable>, width: Int) = altura(medidas, width, true)
+
+    private fun IntrinsicMeasureScope.largura(medidas: List<IntrinsicMeasurable>, height: Int, max: Boolean): Int {
+        val t = if (max) medidas[0].maxIntrinsicWidth(height) else medidas[0].minIntrinsicWidth(height)
+        return if (medidas.size > 1) t + (LARGURA_MINI + VAO).dp.roundToPx() else t
+    }
+
+    override fun IntrinsicMeasureScope.minIntrinsicWidth(medidas: List<IntrinsicMeasurable>, height: Int) = largura(medidas, height, false)
+    override fun IntrinsicMeasureScope.maxIntrinsicWidth(medidas: List<IntrinsicMeasurable>, height: Int) = largura(medidas, height, true)
 }
 
 /**
