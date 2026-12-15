@@ -170,16 +170,6 @@ class CarregadorPasta {
             this.arquivosEncontrados.configuracao = organizados.configuracao;
         }
         
-        // 3.1 Tipos de relação (relacoes.txt), se existir
-        if (organizados.relacoes) {
-            try {
-                this.gerenciador.setRelacoesTxt(await this._lerArquivoComoTexto(organizados.relacoes));
-                this.arquivosEncontrados.relacoes = organizados.relacoes;
-            } catch (e) {
-                console.warn(`⚠️ Não foi possível ler ${organizados.relacoes.name}:`, e);
-            }
-        }
-
         // 4. Carregar metadados em JSON (se existir)
         if (organizados.metadados) {
             await this._carregarMetadados(organizados.metadados);
@@ -418,11 +408,6 @@ class CarregadorPasta {
                 resultado.configuracao = arquivo;
                 console.log(`⚙️ Configuração local encontrada: ${nomeArquivo}`);
             }
-            // Tipos de relação entre entradas (na raiz), lidos junto com o TRATAR MÍDIAS
-            else if (estaNaRaiz && nomeArquivo.toLowerCase() === 'relacoes.txt') {
-                resultado.relacoes = arquivo;
-                console.log(`🔗 Tipos de relação encontrados: ${nomeArquivo}`);
-            }
             // Verificar se é metadados (na raiz)
             else if (estaNaRaiz && nomesMetadados.includes(nomeArquivo.toLowerCase())) {
                 resultado.metadados = arquivo;
@@ -524,9 +509,10 @@ class CarregadorPasta {
     async _carregarConfiguracaoLocal(arquivo) {
         try {
             const conteudo = await this._lerArquivoComoTexto(arquivo);
-            const configLocal = arquivo.name.toLowerCase().endsWith('.txt')
-                ? interpretarConfiguracaoTxt(conteudo)
-                : JSON.parse(conteudo);
+            const ehTxt = arquivo.name.toLowerCase().endsWith('.txt');
+            const configLocal = ehTxt ? interpretarConfiguracaoTxt(conteudo) : JSON.parse(conteudo);
+            // linhas "Tipo de relacao = código : rótulo | outro lado" (tipos de relação; ver relacoes.js)
+            if (ehTxt && this.gerenciador?.setRelacoesConfiguracao) this.gerenciador.setRelacoesConfiguracao(conteudo);
 
             if (this.configurador.mesclarConfigLocal) {
                 this.configurador.mesclarConfigLocal(configLocal);

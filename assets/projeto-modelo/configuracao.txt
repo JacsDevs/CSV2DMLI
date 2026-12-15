@@ -35,3 +35,10 @@ Versao=1.0
 # --- Site (HTML) ---
 # Embutir as mídias dentro do arquivo HTML: "sim" ou "nao"
 # Embutir midias no HTML=nao
+
+# --- Relações ---
+# Tipos de relação entre entradas (coluna ITENS_RELACIONADOS), um por linha; a chave pode repetir.
+# Tipo de relacao = código : como aparece | como aparece do outro lado
+# Sem a parte depois do |, aparece igual nas duas entradas. Os tipos sugeridos valem sem estar aqui;
+# uma linha com o código deles troca o nome.
+# Tipo de relacao = classificador : Classificador de | Classificadores
