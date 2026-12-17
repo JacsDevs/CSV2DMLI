@@ -7,32 +7,30 @@
         <span class="card-termo">{{ TRADUCAO_DESTAQUE }}</span>
     </div>
     <div class="card-termo-linha card-subtermo-linha">
-        <span class="card-traducao card-termo-secundario vernaculo">{{ TERMO }}</span>
-        {{#TEM_AUDIO_PRIMEIRO}}
-        <button type="button" class="btn-audio btn-audio-sm" title="Ouvir pronúncia" aria-label="Ouvir pronúncia de {{ TERMO }}" onclick="event.stopPropagation(); window.tocarAudio('{{ AUDIO_PRIMEIRO }}', this)">
+        <!-- Uma .card-termo-parte por variante, cada uma com o seu botão logo depois dela.
+             Sem espaço entre "~", termo e botão; o único espaço, antes de cada variante a partir
+             da 2ª, é onde a linha pode quebrar entre uma variante e outra. O &#8288; (WORD
+             JOINER) antes do botão proíbe a quebra entre a última palavra e ele -->
+        {{#TEM_TERMOS_MISTOS}}{{#TERMOS_MISTOS}}{{#NAO_E_O_PRIMEIRO}} {{/NAO_E_O_PRIMEIRO}}<span class="card-termo-parte">{{#NAO_E_O_PRIMEIRO}}<span class="card-termo-sep" aria-hidden="true">~</span>{{/NAO_E_O_PRIMEIRO}}<span class="card-traducao card-termo-secundario vernaculo">{{ TERMO_PARTE }}</span>{{#TEM_AUDIO}}&#8288;<button type="button" class="btn-audio btn-audio-sm" title="Ouvir pronúncia" aria-label="Ouvir pronúncia de {{ TERMO_PARTE }}" onclick="event.stopPropagation(); window.tocarAudio('{{ URL }}', this)">
             <svg class="icone" aria-hidden="true"><use href="#ic-som"></use></svg>
-        </button>
-        {{/TEM_AUDIO_PRIMEIRO}}
-        {{#TEM_VIDEO_PRIMEIRO}}
-        <button type="button" class="btn-audio btn-video btn-audio-sm" title="Assistir pronúncia" aria-label="Assistir pronúncia de {{ TERMO }}" onclick="event.stopPropagation(); window.abrirModalVideoEntrada('{{ AUDIO_PRIMEIRO }}', this)">
+        </button>{{/TEM_AUDIO}}{{#TEM_VIDEO}}&#8288;<button type="button" class="btn-audio btn-video btn-audio-sm" title="Assistir pronúncia" aria-label="Assistir pronúncia de {{ TERMO_PARTE }}" onclick="event.stopPropagation(); window.abrirModalVideoEntrada('{{ URL }}', this)">
             <svg class="icone" aria-hidden="true"><use href="#ic-play"></use></svg>
-        </button>
-        {{/TEM_VIDEO_PRIMEIRO}}
+        </button>{{/TEM_VIDEO}}</span>{{/TERMOS_MISTOS}}{{/TEM_TERMOS_MISTOS}}
+        {{#NAO_TEM_TERMOS_MISTOS}}<span class="card-termo-parte"><span class="card-traducao card-termo-secundario vernaculo">{{ TERMO }}</span></span>{{/NAO_TEM_TERMOS_MISTOS}}
     </div>
     {{/MODO_PORTUGUES}}
     {{#NAO_MODO_PORTUGUES}}
     <div class="card-termo-linha">
-        <span class="card-termo vernaculo">{{ TERMO }}</span>
-        {{#TEM_AUDIO_PRIMEIRO}}
-        <button type="button" class="btn-audio btn-audio-sm" title="Ouvir pronúncia" aria-label="Ouvir pronúncia de {{ TERMO }}" onclick="event.stopPropagation(); window.tocarAudio('{{ AUDIO_PRIMEIRO }}', this)">
+        <!-- Uma .card-termo-parte por variante, cada uma com o seu botão logo depois dela.
+             Sem espaço entre "~", termo e botão; o único espaço, antes de cada variante a partir
+             da 2ª, é onde a linha pode quebrar entre uma variante e outra. O &#8288; (WORD
+             JOINER) antes do botão proíbe a quebra entre a última palavra e ele -->
+        {{#TEM_TERMOS_MISTOS}}{{#TERMOS_MISTOS}}{{#NAO_E_O_PRIMEIRO}} {{/NAO_E_O_PRIMEIRO}}<span class="card-termo-parte">{{#NAO_E_O_PRIMEIRO}}<span class="card-termo-sep" aria-hidden="true">~</span>{{/NAO_E_O_PRIMEIRO}}<span class="card-termo vernaculo">{{ TERMO_PARTE }}</span>{{#TEM_AUDIO}}&#8288;<button type="button" class="btn-audio btn-audio-sm" title="Ouvir pronúncia" aria-label="Ouvir pronúncia de {{ TERMO_PARTE }}" onclick="event.stopPropagation(); window.tocarAudio('{{ URL }}', this)">
             <svg class="icone" aria-hidden="true"><use href="#ic-som"></use></svg>
-        </button>
-        {{/TEM_AUDIO_PRIMEIRO}}
-        {{#TEM_VIDEO_PRIMEIRO}}
-        <button type="button" class="btn-audio btn-video btn-audio-sm" title="Assistir pronúncia" aria-label="Assistir pronúncia de {{ TERMO }}" onclick="event.stopPropagation(); window.abrirModalVideoEntrada('{{ AUDIO_PRIMEIRO }}', this)">
+        </button>{{/TEM_AUDIO}}{{#TEM_VIDEO}}&#8288;<button type="button" class="btn-audio btn-video btn-audio-sm" title="Assistir pronúncia" aria-label="Assistir pronúncia de {{ TERMO_PARTE }}" onclick="event.stopPropagation(); window.abrirModalVideoEntrada('{{ URL }}', this)">
             <svg class="icone" aria-hidden="true"><use href="#ic-play"></use></svg>
-        </button>
-        {{/TEM_VIDEO_PRIMEIRO}}
+        </button>{{/TEM_VIDEO}}</span>{{/TERMOS_MISTOS}}{{/TEM_TERMOS_MISTOS}}
+        {{#NAO_TEM_TERMOS_MISTOS}}<span class="card-termo-parte"><span class="card-termo vernaculo">{{ TERMO }}</span></span>{{/NAO_TEM_TERMOS_MISTOS}}
     </div>
     <div class="card-traducao">{{ INDEX }}</div>
     {{/NAO_MODO_PORTUGUES}}
