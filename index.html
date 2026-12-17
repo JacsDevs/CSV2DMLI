@@ -2979,8 +2979,10 @@
             initialEditType: 'wysiwyg',
             previewStyle: 'tab',
             language: I18N.idioma,
-            // Barra reduzida: título, negrito e itálico; listas; link e imagem
-            toolbarItems: [['heading', 'bold', 'italic'], ['ul', 'ol'], ['link', 'image']],
+            // Barra reduzida: título, negrito e itálico; listas e tabela; link e imagem.
+            // Linhas, colunas e alinhamento da tabela são ajustados pelo menu do botão direito
+            // sobre uma célula (textos traduzidos em setLanguage acima)
+            toolbarItems: [['heading', 'bold', 'italic'], ['ul', 'ol', 'table'], ['link', 'image']],
             hideModeSwitch: true, // o modo é trocado pelos botões "Visual / Markdown" acima do editor
             autofocus: false, // o padrão (true) rola a etapa até o editor ao abri-la
             placeholder: _t('Escreva aqui uma apresentação do dicionário: a língua, o povo, como o material foi reunido…'),

@@ -1324,6 +1324,13 @@
         .modal-texto p { margin-bottom: 12px; }
         .licenca-tag { display: inline-block; padding: 2px 12px; border: 1px solid var(--cor-borda-forte); border-radius: var(--raio-pilula); background: var(--cor-primaria-light); color: var(--cor-texto); font-size: 0.875rem; font-weight: 700; letter-spacing: 0.02em; }
         .modal-texto ul, .modal-texto ol { margin: 12px 0 12px 22px; }
+        /* Tabelas da introdução (Markdown → marked), centralizadas. display: block + overflow
+           deixa a tabela larga rolar na horizontal no celular, sem empurrar a largura do modal */
+        .modal-texto table { display: block; width: max-content; max-width: 100%; overflow-x: auto; margin: 12px auto; border-collapse: collapse; font-size: 0.9375rem; line-height: 1.45; -webkit-overflow-scrolling: touch; }
+        .modal-texto th, .modal-texto td { padding: 8px 12px; border: 1px solid var(--cor-borda-forte); text-align: left; vertical-align: top; }
+        .modal-texto th { background: var(--cor-superficie-2); font-weight: 700; }
+        .modal-texto th[align="center"], .modal-texto td[align="center"] { text-align: center; }
+        .modal-texto th[align="right"], .modal-texto td[align="right"] { text-align: right; }
         .referencia-item {
             margin: 0 0 16px 0;
             line-height: 1.5;
