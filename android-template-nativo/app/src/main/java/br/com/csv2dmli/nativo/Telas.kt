@@ -508,6 +508,10 @@ private fun TextoHtml(html: String, tamanho: Float = 16f, monoespacado: Boolean 
     // Listas com o recuo do HTML (.modal-texto ul: margin-left 22px, marcador fora do texto)
     val recuo = with(LocalDensity.current) { 22.dp.roundToPx() }
     val margemBloco = with(LocalDensity.current) { margem.roundToPx() }
+    // Títulos: margin 20px em cima e 8px embaixo (.modal-texto h1–h6)
+    val margemTopoTitulo = with(LocalDensity.current) { 20.dp.roundToPx() }
+    val margemBaixoTitulo = with(LocalDensity.current) { 8.dp.roundToPx() }
+    val corSecundaria = LocalPaleta.current.textoSecundario.toArgb()
     AndroidView(
         factory = { TextView(it).apply { movementMethod = android.text.method.LinkMovementMethod.getInstance() } },
         update = {
@@ -523,19 +527,26 @@ private fun TextoHtml(html: String, tamanho: Float = 16f, monoespacado: Boolean 
             it.typeface = if (monoespacado) android.graphics.Typeface.MONOSPACE else android.graphics.Typeface.DEFAULT
             it.setTextColor(cor)
             it.setLinkTextColor(link)
-            // Margens de bloco: p, ul e ol têm 12px embaixo (e as listas em cima); os títulos não
-            // (reset * { margin: 0 }). Um marcador vazio registra onde cada bloco termina
-            val fimBlocos = mutableListOf<Int>()
+            // Margens de bloco: p, ul e ol têm 12px embaixo (e as listas em cima); os títulos, 20px
+            // em cima e 8px embaixo. Marcadores vazios registram onde cada bloco termina (com a
+            // margem de baixo) e onde cada título começa
+            val fimBlocos = sortedMapOf<Int, Int>()
+            fun fimBloco(pos: Int, m: Int) { fimBlocos[pos] = maxOf(fimBlocos[pos] ?: 0, m) }
+            val inicioTitulos = mutableSetOf<Int>()
             val fonte = tabelasComoTexto(html)
                 .replace(Regex("(</(p|ul|ol)>)", RegexOption.IGNORE_CASE), "$1<espbloco></espbloco>")
                 .replace(Regex("(<(ul|ol)[\\s>])", RegexOption.IGNORE_CASE), "<espbloco></espbloco>$1")
+                .replace(Regex("(<h[1-6]\\b[^>]*>)", RegexOption.IGNORE_CASE), "$1<initit></initit>")
+                .replace(Regex("(</h[1-6]>)", RegexOption.IGNORE_CASE), "$1<fimtit></fimtit>")
                 // <code> em fonte monoespaçada, como no navegador (o Html do Android só conhece <tt>)
                 .replace(Regex("<(/?)code\\b[^>]*>", RegexOption.IGNORE_CASE), "<$1tt>")
             // Trechos das tabelas (tabelasComoTexto), para centralizar
             val tabelas = mutableListOf<IntRange>()
             var inicioTabela = -1
             val marcador = Html.TagHandler { abrindo, tag, saida, _ ->
-                if (abrindo && tag.equals("espbloco", ignoreCase = true)) fimBlocos += saida.length
+                if (abrindo && tag.equals("espbloco", ignoreCase = true)) fimBloco(saida.length, margemBloco)
+                if (abrindo && tag.equals("fimtit", ignoreCase = true)) fimBloco(saida.length, margemBaixoTitulo)
+                if (abrindo && tag.equals("initit", ignoreCase = true)) inicioTitulos += saida.length
                 if (tag.equals(TAG_TABELA, ignoreCase = true)) {
                     if (abrindo) inicioTabela = saida.length
                     else if (inicioTabela >= 0) { tabelas += inicioTabela until saida.length; inicioTabela = -1 }
@@ -550,14 +561,16 @@ private fun TextoHtml(html: String, tamanho: Float = 16f, monoespacado: Boolean 
                     t.first, fim, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
                 )
             }
-            // Tamanhos dos títulos como os do navegador (h1 2em, h2 1.5em, h3 1.17em...), no lugar
-            // dos do Android (1.5, 1.4, 1.3...)
-            val tamanhosTitulo = mapOf(1.5f to 2f, 1.4f to 1.5f, 1.3f to 1.17f, 1.2f to 1f, 1.1f to 0.83f, 1f to 0.67f)
+            // Tamanhos dos títulos como os da .modal-texto do HTML (h1 1.125rem, h2 1.0625rem,
+            // h3 1rem, h4–h6 0.9375rem), no lugar dos do Android (1.5, 1.4, 1.3...); h5 e h6 na
+            // cor secundária
+            val tamanhosTitulo = mapOf(1.5f to 1.125f, 1.4f to 1.0625f, 1.3f to 1f, 1.2f to 0.9375f, 1.1f to 0.9375f, 1f to 0.9375f)
             texto.getSpans(0, texto.length, RelativeSizeSpan::class.java).forEach { r ->
                 val novo = tamanhosTitulo[r.sizeChange] ?: return@forEach
                 val ini = texto.getSpanStart(r); val fim = texto.getSpanEnd(r); val flags = texto.getSpanFlags(r)
                 texto.removeSpan(r)
                 texto.setSpan(RelativeSizeSpan(novo), ini, fim, flags)
+                if (r.sizeChange <= 1.1f) texto.setSpan(android.text.style.ForegroundColorSpan(corSecundaria), ini, fim, flags)
             }
             // blockquote sem barra nem recuo: o reset * { margin: 0 } tira a margem do navegador
             texto.getSpans(0, texto.length, android.text.style.QuoteSpan::class.java).forEach { q -> texto.removeSpan(q) }
@@ -566,7 +579,9 @@ private fun TextoHtml(html: String, tamanho: Float = 16f, monoespacado: Boolean 
                 LinhasHtml(
                     px, metricas.ascent / px, metricas.descent / px,
                     if (espacamento) 1.85f else entrelinha,
-                    fimBlocos.filter { f -> f in 1 until texto.length }.toSortedSet(), margemBloco,
+                    fimBlocos.filterKeys { f -> f in 1 until texto.length }.toSortedMap(),
+                    // Título logo no início do texto fica sem margem de cima (> :first-child)
+                    inicioTitulos.filter { t -> t in 1 until texto.length }.toSet(), margemTopoTitulo,
                 ),
                 0, texto.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE,
             )
@@ -615,11 +630,14 @@ private fun tabelasComoTexto(html: String): String = RE_TABELA.replace(html) { t
  * termina. A altura sai do tamanho da fonte, não das métricas que chegam do StaticLayout, que
  * variam de linha para linha com as fontes de reserva (acentos, símbolos).
  * @param ascentEm ascent da fonte do texto por unidade de tamanho (negativo)
- * @param fimBlocos posições logo depois do último caractere de cada bloco
+ * @param fimBlocos posições logo depois do último caractere de cada bloco → margem de baixo (px)
+ * @param inicioTitulos posições do primeiro caractere de cada título, que ganha [margemTopo]
+ *   em cima; como no CSS, ela se funde com a margem de baixo do bloco anterior (vale a maior)
  */
 private class LinhasHtml(
     private val px: Float, private val ascentEm: Float, private val descentEm: Float,
-    private val entrelinha: Float, private val fimBlocos: java.util.SortedSet<Int>, private val margem: Int,
+    private val entrelinha: Float, private val fimBlocos: java.util.SortedMap<Int, Int>,
+    private val inicioTitulos: Set<Int>, private val margemTopo: Int,
 ) : LineHeightSpan {
     override fun chooseHeight(text: CharSequence, start: Int, end: Int, spanstartv: Int, lineHeight: Int, fm: Paint.FontMetricsInt) {
         val escala = (text as? Spanned)?.getSpans(start, end, RelativeSizeSpan::class.java)
@@ -628,9 +646,14 @@ private class LinhasHtml(
         val ascent = -ascentEm * tamanho
         val descent = descentEm * tamanho
         val meia = (tamanho * entrelinha - ascent - descent) / 2f
-        fm.ascent = -(ascent + meia).roundToInt(); fm.top = fm.ascent
-        val fimBloco = fimBlocos.subSet(start + 1, end + 1).isNotEmpty()
-        fm.descent = (descent + meia).roundToInt() + (if (fimBloco) margem else 0); fm.bottom = fm.descent
+        // Margem de cima do título, descontada a de baixo que a linha anterior já recebeu
+        val topo = if (start in inicioTitulos) {
+            val anterior = fimBlocos.subMap(maxOf(start - 1, 0), start + 1).values.maxOrNull() ?: 0
+            (margemTopo - anterior).coerceAtLeast(0)
+        } else 0
+        fm.ascent = -(ascent + meia).roundToInt() - topo; fm.top = fm.ascent
+        val margemBaixo = fimBlocos.subMap(start + 1, end + 1).values.maxOrNull() ?: 0
+        fm.descent = (descent + meia).roundToInt() + margemBaixo; fm.bottom = fm.descent
     }
 }
 
