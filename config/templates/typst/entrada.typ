@@ -1,4 +1,4 @@
-#v(0.6em, weak: true)
+#v(0.9em, weak: true)
 {{#INDEX}}
 #index("{{ INDEX }} ({{ TERMO_PARENT }})")
 {{/INDEX}}
@@ -50,18 +50,22 @@
   {{#VARIACOES}}
   {{#FRASES}}
 
-  _{{ ORIGINAL }}_ \
-  {{ TRADUCAO }}
+  // Cada frase com sua tradução num bloco, com folga abaixo para separar da próxima
+  #block(above: 0.7em, below: 1.1em)[
+    _{{ ORIGINAL }}_ \
+    {{ TRADUCAO }}
+  ]
   {{/FRASES}}
   {{/VARIACOES}}
 ]
 {{/TEXTOS_ESTRUTURADOS}}
-{{/SIGNIFICADOS}}{{#TEM_RELACOES}} #text(size: 8.5pt)[→ {{#RELACOES}}{{ SEP }}_{{ ROTULO }}_ {{#ITENS}}{{#ALVO}}#ver-verbete("{{ ALVO }}")[{{ TERMO }}]{{/ALVO}}{{#SEM_ALVO}}{{ TERMO }}{{/SEM_ALVO}}{{ VIRGULA }}{{/ITENS}}{{/RELACOES}}]{{/TEM_RELACOES}}
+{{/SIGNIFICADOS}}{{#TEM_RELACOES}}
+#block(above: 1em)[#text(size: 8.5pt)[→ {{#RELACOES}}{{ SEP }}_{{ ROTULO }}_ {{#ITENS}}{{#ALVO}}#ver-verbete("{{ ALVO }}")[{{ TERMO }}]{{/ALVO}}{{#SEM_ALVO}}{{ TERMO }}{{/SEM_ALVO}}{{ VIRGULA }}{{/ITENS}}{{/RELACOES}}]]{{/TEM_RELACOES}}
 
 // Separador entre verbetes: marca onde um termina e o outro começa
 // (opção "Linha divisória entre os verbetes" em Aparência > PDF)
 {{#SEPARADOR}}
-#v(0.6em, weak: true)
+#v(0.9em, weak: true)
 #align(center)[
   #block(width: 60%)[
     #grid(
@@ -75,8 +79,8 @@
     )
   ]
 ]
-#v(0.6em, weak: true)
+#v(0.9em, weak: true)
 {{/SEPARADOR}}
 {{#SEM_SEPARADOR}}
-#v(1.1em, weak: true)
+#v(1.5em, weak: true)
 {{/SEM_SEPARADOR}}
