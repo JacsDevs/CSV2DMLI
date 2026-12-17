@@ -209,6 +209,8 @@ class ExportadorTypst extends ExportadorBase {
     gerarCorpoTypst(arvore, categoriasRaizes, manterSet) {
         const partes = [];
         const stripAccents = (str) => str.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        // Se o último item gerado foi um verbete, a próxima subcategoria ganha mais espaço acima
+        let ultimoFoiVerbete = false;
         
         const processarNo = (nomeNo, noDict, nivel, raizCategoria) => {
             if (nivel === 1) {
@@ -219,13 +221,20 @@ class ExportadorTypst extends ExportadorBase {
                 if (partes.length > 0) partes.push('\n#v(1000fr, weak: true)\n');
                 const nome = this.escaparTypst(nomeNo.toUpperCase());
                 partes.push(`\n#heading(level: 1, outlined: true, bookmarked: true)[${nome}]\n`);
+                ultimoFoiVerbete = false;
             } else if (nomeNo !== 'Geral') {
                 const nome = this.escaparTypst(nomeNo);
+                // Separa o conteúdo anterior da nova subcategoria. Precisa ser espaço fraco
+                // (some no topo da coluna) e maior que o #v(weak: true) do fim do verbete,
+                // que prevaleceria sobre o espaço acima do título
+                if (ultimoFoiVerbete) partes.push('\n#v(2em, weak: true)\n');
                 partes.push(`\n#heading(level: ${nivel}, outlined: true, bookmarked: true)[${nome}]\n`);
+                ultimoFoiVerbete = false;
             }
-            
+
             if (noDict._entradas && noDict._entradas.length > 0) {
                 noDict._entradas.forEach(ent => partes.push(this.gerarEntradaTypst(ent)));
+                ultimoFoiVerbete = true;
             }
             
             const filhos = Object.keys(noDict).filter(k => k !== '_entradas')

@@ -831,7 +831,17 @@
             font-weight: 600;
             color: var(--cor-texto-secundario);
         }
-        .card-termo-linha { display: flex; align-items: center; gap: 6px; min-width: 0; }
+        /* Termo do card em texto corrido, uma .card-termo-parte por variante, cada uma com o
+           seu botão (como TermoDoCard no app). O nowrap da parte proíbe separar o "~" da
+           variante e o botão da última palavra; o texto quebra entre as próprias palavras e no
+           espaço entre uma variante e a seguinte. A fonte da linha repete a do texto para o
+           vertical-align: middle centrar o botão. */
+        .card-termo-linha { min-width: 0; font-size: 1.125rem; }
+        .card-termo-parte { white-space: nowrap; }
+        .card-termo-parte > span { white-space: normal; }
+        .card-termo-parte > .btn-audio { vertical-align: middle; margin-left: 6px; }
+        .card-termo-sep { margin-right: 0.25em; opacity: 0.5; font-family: var(--fonte-vernaculo); font-weight: 700; color: var(--cor-primaria); }
+        .card-subtermo-linha .card-termo-sep { font-weight: 600; color: var(--cor-texto); }
         .card-termo {
             font-size: 1.125rem;
             font-weight: 700;
@@ -840,7 +850,7 @@
             word-break: break-word;
         }
         .card-traducao { font-size: 0.875rem; color: var(--cor-texto-secundario); word-break: break-word; }
-        .card-subtermo-linha { margin-top: 2px; }
+        .card-subtermo-linha { margin-top: 2px; font-size: 0.875rem; }
         .card-termo-secundario { font-weight: 600; color: var(--cor-texto); }
         .card-rodape { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 
@@ -1133,10 +1143,18 @@
             margin: 0;
             color: var(--cor-primaria);
         }
-        .lista-linear-view .dict-headword { font-size: 1.75rem; }
+        .lista-linear-view .dict-headword, .lista-linear-view .dict-termo-parte { font-size: 1.75rem; }
         .dict-headword-linha { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-        .dict-termo-parte { display: flex; align-items: center; gap: 8px; }
-        .dict-termo-sep { opacity: 0.5; }
+        /* Variante em fluxo de texto (não flex): se ela quebrar a linha, o botão de mídia
+           acompanha a última palavra em vez de ficar na lateral, entre as duas linhas.
+           O nowrap do container proíbe quebra entre "~", texto e botão; o h2 volta ao
+           normal para quebrar só entre as próprias palavras. A fonte do container imita a
+           do headword para o vertical-align: middle centrar o botão na altura das letras. */
+        .dict-termo-parte { display: block; min-width: 0; white-space: nowrap; font-size: 2.25rem; line-height: 1.25; }
+        .dict-traducao-topo + div .dict-termo-parte { font-size: 1.3125rem; }
+        .dict-termo-parte > .dict-headword { display: inline; white-space: normal; overflow-wrap: break-word; }
+        .dict-termo-parte > .btn-audio { vertical-align: middle; margin-left: 8px; }
+        .dict-termo-sep { opacity: 0.5; margin-right: 8px; }
         .dict-descricao-entrada { margin-top: 12px; font-size: 1rem; color: var(--cor-texto-secundario); line-height: 1.5; }
         .dict-variations-tray { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
         /* Respiro entre o termo e as pílulas (8px do gap do container + 6px = 14px) */
@@ -1872,13 +1890,15 @@
                 background: color-mix(in srgb, var(--cor-texto) 7%, var(--cor-superficie));
             }
             .card-media-vazia .icone { width: 40px; height: 40px; color: var(--cor-texto); opacity: 0.16; --icone-traco: 1.1; }
-            body.densidade-2 .card-termo { font-size: 1rem; }
+            body.densidade-2 .card-termo, body.densidade-2 .card-termo-linha:not(.card-subtermo-linha) { font-size: 1rem; }
             body.densidade-2 .card-traducao { font-size: 0.875rem; }
 
             .modo-lista .entrada_lexical { padding: 18px 0 20px 16px; scroll-margin-top: calc(var(--topo-compacto-h) + 4.75rem); }
+            /* Celular e tablet: o traço em gradiente da borda vai mais longe (45% no desktop) */
+            .modo-lista .entrada_lexical::after { width: 75%; }
             .palavra_entrada { font-size: 1.6rem; }
-            .dict-headword { font-size: 1.75rem; }
-            .lista-linear-view .dict-headword { font-size: 1.5rem; }
+            .dict-headword, .dict-termo-parte { font-size: 1.75rem; }
+            .lista-linear-view .dict-headword, .lista-linear-view .dict-termo-parte { font-size: 1.5rem; }
             .dict-media-card { width: 85%; }
 
             .cat-titulo { scroll-margin-top: calc(var(--topo-compacto-h) + 4.75rem); }

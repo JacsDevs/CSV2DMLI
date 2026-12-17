@@ -8,11 +8,11 @@
 // Tabelas do Markdown (introdução e licença, via cmarker) centralizadas na página. Não dá
 // para usar align(center): o cmarker gera align: auto nas colunas sem alinhamento definido,
 // e elas herdariam o centro, centralizando também o texto das células. A tabela é medida e
-// recebe à esquerda metade do espaço que sobra.
-#show table: it => layout(area => {
+// recebe à esquerda metade do espaço que sobra. O bloco em volta afasta a tabela do texto.
+#show table: it => block(above: 1.6em, below: 1.6em, layout(area => {
   let largura = measure(it, width: area.width).width
   pad(left: calc.max(0pt, (area.width - largura) / 2), it)
-})
+}))
 
 // ============================================
 // CONFIGURAÇÃO GLOBAL
@@ -304,10 +304,22 @@
 #nova-secao()
 #set page(columns: 2, background: regua-colunas(2, 7mm))
 #set columns(gutter: 7mm)
+// Subcategorias (todos os níveis abaixo da categoria principal): centralizadas na coluna
+// e com folga abaixo, separando-as do primeiro verbete (e da subcategoria seguinte). As regras ficam restritas a este
+// trecho: a Introdução e a Licença (títulos ##) e as letras do Índice Alfabético (títulos
+// de nível 2 do in-dexter) continuam alinhadas à esquerda
+#let subcategorias = heading.where(level: 2).or(heading.where(level: 3)).or(heading.where(level: 4)).or(heading.where(level: 5)).or(heading.where(level: 6))
+#[
+  #show subcategorias: set align(center)
+  // A folga vai como recuo interno do bloco do título, não como espaço "below": o
+  // #v(weak: true) do início de cada verbete prevalece sobre o espaço entre blocos e
+  // anularia um "below" maior
+  #show subcategorias: set block(inset: (bottom: 0.7em))
 
 {{ corpo_dicionario | safe }}
-// Fim da última categoria (as demais recebem o mesmo do ExportadorTypst)
-#v(1000fr, weak: true)
+  // Fim da última categoria (as demais recebem o mesmo do ExportadorTypst)
+  #v(1000fr, weak: true)
+]
 
 // ============================================
 // 5. PÓS-TEXTUAIS
@@ -321,6 +333,10 @@
   = Referências
 
   #set par(justify: false)
+  // Uma linha em branco entre as referências (o espaço entre as entradas vem do
+  // espaçamento de parágrafo ou de bloco, conforme a versão do Typst)
+  #show bibliography: set par(spacing: 2em)
+  #show bibliography: set block(spacing: 2em)
 
   {{ textos.referencias_typst | safe }}
 ]

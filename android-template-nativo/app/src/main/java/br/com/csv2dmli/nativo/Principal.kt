@@ -1076,7 +1076,8 @@ private fun VerbeteLista(
             .background(p.primaria.copy(alpha = 0.14f * brilho))
             .drawBehind {
                 // Faixa na primária com curva de 20dp no canto inferior esquerdo e, do fim da
-                // curva, um traço que some em gradiente até ~metade (::before/::after do HTML).
+                // curva, um traço que some em gradiente até 75% da largura (::before/::after do
+                // HTML no celular e tablet; no desktop o HTML usa 45%).
                 val traco = 2.dp.toPx()
                 val raio = minOf(20.dp.toPx(), size.height / 2f)
                 val meio = traco / 2f
@@ -1089,7 +1090,7 @@ private fun VerbeteLista(
                     )
                 }
                 drawPath(faixa, p.primaria, style = Stroke(width = traco))
-                val fimTraco = raio + size.width * 0.45f
+                val fimTraco = raio + size.width * 0.75f
                 drawRect(
                     Brush.horizontalGradient(listOf(p.primaria, Color.Transparent), startX = raio, endX = fimTraco),
                     topLeft = Offset(raio, size.height - traco), size = Size(fimTraco - raio, traco),

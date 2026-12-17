@@ -16,20 +16,14 @@
                 <div class="dict-headword-linha">
                     {{#TEM_TERMOS_MISTOS}}
                     {{#TERMOS_MISTOS}}
-                    <div class="dict-termo-parte">
-                        {{#NAO_E_O_PRIMEIRO}}<span class="dict-headword dict-termo-sep" aria-hidden="true">~</span>{{/NAO_E_O_PRIMEIRO}}
-                        <h2 class="dict-headword">{{ TERMO_PARTE }}</h2>
-                        {{#TEM_AUDIO}}
-                        <button type="button" class="btn-audio" title="Ouvir pronúncia" aria-label="Ouvir pronúncia de {{ TERMO_PARTE }}" onclick="event.stopPropagation(); window.tocarAudio('{{ URL }}', this)">
+                    <!-- Variante em fluxo de texto: sem espaço entre "~", termo e botão (o CSS
+                         dá o respiro), senão o espaço do código vira um caractere a mais. O &#8288;
+                         (WORD JOINER) antes do botão proíbe a quebra entre a última palavra e ele -->
+                    <div class="dict-termo-parte">{{#NAO_E_O_PRIMEIRO}}<span class="dict-headword dict-termo-sep" aria-hidden="true">~</span>{{/NAO_E_O_PRIMEIRO}}<h2 class="dict-headword">{{ TERMO_PARTE }}</h2>{{#TEM_AUDIO}}&#8288;<button type="button" class="btn-audio" title="Ouvir pronúncia" aria-label="Ouvir pronúncia de {{ TERMO_PARTE }}" onclick="event.stopPropagation(); window.tocarAudio('{{ URL }}', this)">
                             <svg class="icone" aria-hidden="true"><use href="#ic-som"></use></svg>
-                        </button>
-                        {{/TEM_AUDIO}}
-                        {{#TEM_VIDEO}}
-                        <button type="button" class="btn-audio btn-video" title="Assistir pronúncia" aria-label="Assistir pronúncia de {{ TERMO_PARTE }}" onclick="event.stopPropagation(); window.abrirModalVideoEntrada('{{ URL }}', this)">
+                        </button>{{/TEM_AUDIO}}{{#TEM_VIDEO}}&#8288;<button type="button" class="btn-audio btn-video" title="Assistir pronúncia" aria-label="Assistir pronúncia de {{ TERMO_PARTE }}" onclick="event.stopPropagation(); window.abrirModalVideoEntrada('{{ URL }}', this)">
                             <svg class="icone" aria-hidden="true"><use href="#ic-play"></use></svg>
-                        </button>
-                        {{/TEM_VIDEO}}
-                    </div>
+                        </button>{{/TEM_VIDEO}}</div>
                     {{/TERMOS_MISTOS}}
                     {{/TEM_TERMOS_MISTOS}}
 

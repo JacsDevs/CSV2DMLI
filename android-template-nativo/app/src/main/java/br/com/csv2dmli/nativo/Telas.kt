@@ -97,6 +97,30 @@ import kotlin.math.roundToInt
 import androidx.core.view.WindowCompat
 import com.google.android.play.core.assetpacks.model.AssetPackStatus
 import kotlinx.coroutines.delay
+import androidx.compose.animation.core.animate
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.fromHtml
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.em
 
 /** Telas do app; a pilha de navegação é uma lista (o botão voltar desempilha). */
 sealed interface Tela {
@@ -367,16 +391,47 @@ private fun TelaFoto(caminho: String, legenda: String, midias: MidiasOffline, fe
     // .lightbox-overlay: fundo rgba(12, 9, 6, 0.94), imagem com 20px de margem, até 88% da altura
     // da tela e cantos arredondados; sem legenda (ela fica só para o leitor de tela)
     val alturaMaxima = with(LocalDensity.current) { (LocalWindowInfo.current.containerSize.height * 0.88f).toDp() }
+    val zoom = remember(caminho) { EstadoZoom() }
+    val escopo = rememberCoroutineScope()
+    val durDuploToque = duracao(300)
     Box(Modifier.fillMaxSize().background(Color(0xF00C0906))) {
-        Box(Modifier.fillMaxSize().systemBarsPadding().padding(20.dp), contentAlignment = Alignment.Center) {
+        // Os gestos ficam na área inteira (não só na imagem): a pinça começa também na margem escura,
+        // e com zoom a imagem pode ocupar até as barras do sistema (a margem de 20dp vale só em 1×)
+        Box(
+            Modifier.fillMaxSize().systemBarsPadding()
+                .onSizeChanged { zoom.area = it }
+                .pointerInput(zoom) {
+                    detectTransformGestures { centroide, desloc, fator, _ ->
+                        zoom.animacao?.cancel()
+                        zoom.transformar(centroide, desloc, fator)
+                    }
+                }
+                .pointerInput(zoom) {
+                    detectTapGestures(onDoubleTap = { ponto ->
+                        zoom.animacao?.cancel()
+                        zoom.animacao = escopo.launch { zoom.alternar(ponto, durDuploToque) }
+                    })
+                },
+            contentAlignment = Alignment.Center,
+        ) {
             bitmap?.let {
-                Image(
-                    it.asImageBitmap(), null,
-                    Modifier.heightIn(max = alturaMaxima).aspectRatio(it.width.toFloat() / it.height)
-                        .clip(RoundedCornerShape(Raios.normal))
-                        .semantics { contentDescription = legenda.ifBlank { "Imagem ampliada" } },
-                    contentScale = ContentScale.Fit,
-                )
+                Box(Modifier.padding(20.dp)) {
+                    Image(
+                        it.asImageBitmap(), null,
+                        Modifier.heightIn(max = alturaMaxima).aspectRatio(it.width.toFloat() / it.height)
+                            .onSizeChanged { tamanho -> zoom.imagem = tamanho }
+                            .graphicsLayer {
+                                scaleX = zoom.escala; scaleY = zoom.escala
+                                translationX = zoom.deslocamento.x; translationY = zoom.deslocamento.y
+                                // O recorte é desenhado antes da escala: o raio dividido por ela
+                                // mantém o canto do mesmo tamanho na tela com qualquer zoom
+                                shape = RoundedCornerShape(Raios.normal.toPx() / zoom.escala)
+                                clip = true
+                            }
+                            .semantics { contentDescription = legenda.ifBlank { "Imagem ampliada" } },
+                        contentScale = ContentScale.Fit,
+                    )
+                }
             }
         }
         // .lightbox-fechar: 46px, 16px abaixo da barra de status e 18px da direita
@@ -386,6 +441,60 @@ private fun TelaFoto(caminho: String, legenda: String, midias: MidiasOffline, fe
                 .clip(CircleShape).background(Color.White.copy(alpha = 0.14f)),
             contentAlignment = Alignment.Center,
         ) { Icone(Icones.Fechar, Color.White, 22.dp) }
+    }
+}
+
+/**
+ * Zoom da imagem ampliada: pinça de 1× a [MAXIMA], arrastar só com zoom e toque duplo alternando
+ * entre 1× e [DUPLO_TOQUE] no ponto tocado. A imagem fica centrada na área; com zoom, o deslocamento
+ * é limitado para as bordas dela não entrarem na tela (ou, se ainda couber num eixo, ela fica centrada).
+ */
+private class EstadoZoom {
+    var escala by mutableFloatStateOf(1f)
+    var deslocamento by mutableStateOf(Offset.Zero)
+    var area = IntSize.Zero
+    var imagem = IntSize.Zero
+    var animacao: Job? = null
+
+    /** Ponto em relação ao centro da área (onde a imagem fica com deslocamento zero). */
+    private fun doCentro(ponto: Offset) = ponto - Offset(area.width / 2f, area.height / 2f)
+
+    private fun limitar(d: Offset, e: Float): Offset {
+        val maxX = ((imagem.width * e - area.width) / 2f).coerceAtLeast(0f)
+        val maxY = ((imagem.height * e - area.height) / 2f).coerceAtLeast(0f)
+        return Offset(d.x.coerceIn(-maxX, maxX), d.y.coerceIn(-maxY, maxY))
+    }
+
+    /** O ponto da imagem sob o centroide continua sob ele depois da mudança de escala. */
+    private fun ancorado(ponto: Offset, de: Float, para: Float, d: Offset): Offset {
+        val c = doCentro(ponto)
+        return c - (c - d) * (para / de)
+    }
+
+    fun transformar(centroide: Offset, desloc: Offset, fator: Float) {
+        val nova = (escala * fator).coerceIn(1f, MAXIMA)
+        // Sem zoom o arrasto não move nada: a imagem continua centrada
+        val d = if (nova > 1f) ancorado(centroide, escala, nova, deslocamento) + desloc else Offset.Zero
+        escala = nova
+        deslocamento = limitar(d, nova)
+    }
+
+    suspend fun alternar(ponto: Offset, duracaoMs: Int) {
+        val (alvoE, alvoD) =
+            if (escala > 1.01f) 1f to Offset.Zero
+            else DUPLO_TOQUE to limitar(ancorado(ponto, 1f, DUPLO_TOQUE, Offset.Zero), DUPLO_TOQUE)
+        val e0 = escala
+        val d0 = deslocamento
+        if (duracaoMs == 0) { escala = alvoE; deslocamento = alvoD; return }
+        animate(0f, 1f, animationSpec = tween(duracaoMs, easing = EaseOut)) { t, _ ->
+            escala = e0 + (alvoE - e0) * t
+            deslocamento = d0 + (alvoD - d0) * t
+        }
+    }
+
+    private companion object {
+        const val MAXIMA = 4f
+        const val DUPLO_TOQUE = 2.5f
     }
 }
 
@@ -494,12 +603,34 @@ private fun ConteudoLicenca(l: Licenca) {
 }
 
 /**
- * HTML da introdução, citação e referências (negrito, itálico, parágrafos, listas, links).
+ * HTML da introdução, citação e referências (negrito, itálico, parágrafos, listas, links e
+ * tabelas). O Html do Android não conhece <table>: o texto entre as tabelas vai para um TextView
+ * ([TrechoHtml]) e cada tabela é desenhada no Compose ([TabelaHtml]).
  * @param entrelinha line-height (1.65 da .modal-texto; 1.5 no .referencia-item)
  * @param margem margem de baixo dos parágrafos e listas (12px; 16px no .referencia-item)
  */
 @Composable
 private fun TextoHtml(html: String, tamanho: Float = 16f, monoespacado: Boolean = false, entrelinha: Float = 1.65f, margem: Dp = 12.dp) {
+    val trechos = remember(html) { dividirTabelas(html) }
+    if (trechos.size == 1 && trechos[0] is TrechoTexto) {
+        TrechoHtml((trechos[0] as TrechoTexto).html, tamanho, monoespacado, entrelinha, margem)
+        return
+    }
+    Column(Modifier.fillMaxWidth()) {
+        trechos.forEachIndexed { i, t ->
+            // .modal-texto table { margin: 12px auto }: a margem se funde com a do bloco vizinho
+            // (12px dos parágrafos; 20px em cima dos títulos)
+            if (i > 0) Spacer(Modifier.height(if (t is TrechoTexto && t.comecaComTitulo) 20.dp else 12.dp))
+            when (t) {
+                is TrechoTexto -> TrechoHtml(t.html, tamanho, monoespacado, entrelinha, margem)
+                is TrechoTabela -> TabelaHtml(t.linhas)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrechoHtml(html: String, tamanho: Float, monoespacado: Boolean, entrelinha: Float, margem: Dp) {
     val cor = LocalPaleta.current.texto.toArgb()
     val link = LocalPaleta.current.primaria.toArgb()
     // TextView fora do Compose: tamanho e espaçamento seguem o painel de acessibilidade
@@ -533,34 +664,19 @@ private fun TextoHtml(html: String, tamanho: Float = 16f, monoespacado: Boolean 
             val fimBlocos = sortedMapOf<Int, Int>()
             fun fimBloco(pos: Int, m: Int) { fimBlocos[pos] = maxOf(fimBlocos[pos] ?: 0, m) }
             val inicioTitulos = mutableSetOf<Int>()
-            val fonte = tabelasComoTexto(html)
+            val fonte = html
                 .replace(Regex("(</(p|ul|ol)>)", RegexOption.IGNORE_CASE), "$1<espbloco></espbloco>")
                 .replace(Regex("(<(ul|ol)[\\s>])", RegexOption.IGNORE_CASE), "<espbloco></espbloco>$1")
                 .replace(Regex("(<h[1-6]\\b[^>]*>)", RegexOption.IGNORE_CASE), "$1<initit></initit>")
                 .replace(Regex("(</h[1-6]>)", RegexOption.IGNORE_CASE), "$1<fimtit></fimtit>")
                 // <code> em fonte monoespaçada, como no navegador (o Html do Android só conhece <tt>)
                 .replace(Regex("<(/?)code\\b[^>]*>", RegexOption.IGNORE_CASE), "<$1tt>")
-            // Trechos das tabelas (tabelasComoTexto), para centralizar
-            val tabelas = mutableListOf<IntRange>()
-            var inicioTabela = -1
             val marcador = Html.TagHandler { abrindo, tag, saida, _ ->
                 if (abrindo && tag.equals("espbloco", ignoreCase = true)) fimBloco(saida.length, margemBloco)
                 if (abrindo && tag.equals("fimtit", ignoreCase = true)) fimBloco(saida.length, margemBaixoTitulo)
                 if (abrindo && tag.equals("initit", ignoreCase = true)) inicioTitulos += saida.length
-                if (tag.equals(TAG_TABELA, ignoreCase = true)) {
-                    if (abrindo) inicioTabela = saida.length
-                    else if (inicioTabela >= 0) { tabelas += inicioTabela until saida.length; inicioTabela = -1 }
-                }
             }
             val texto = SpannableStringBuilder(HtmlCompat.fromHtml(fonte, HtmlCompat.FROM_HTML_MODE_COMPACT, null, marcador).trimEnd())
-            // Tabelas centralizadas, como no HTML e no PDF (cada linha da tabela é um parágrafo)
-            tabelas.forEach { t ->
-                val fim = minOf(t.last + 1, texto.length)
-                if (t.first < fim) texto.setSpan(
-                    android.text.style.AlignmentSpan.Standard(android.text.Layout.Alignment.ALIGN_CENTER),
-                    t.first, fim, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
-                )
-            }
             // Tamanhos dos títulos como os da .modal-texto do HTML (h1 1.125rem, h2 1.0625rem,
             // h3 1rem, h4–h6 0.9375rem), no lugar dos do Android (1.5, 1.4, 1.3...); h5 e h6 na
             // cor secundária
@@ -602,26 +718,162 @@ private fun TextoHtml(html: String, tamanho: Float = 16f, monoespacado: Boolean 
     )
 }
 
-/** Tag própria que envolve o texto de cada tabela, para TextoHtml centralizá-lo. */
-private const val TAG_TABELA = "tabelacentro"
 private val RE_TABELA = Regex("<table\\b[^>]*>(.*?)</table>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
 private val RE_LINHA_TABELA = Regex("<tr\\b[^>]*>(.*?)</tr>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
-private val RE_CELULA = Regex("<(th|td)\\b[^>]*>(.*?)</\\1>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+private val RE_CELULA = Regex("<(th|td)\\b([^>]*)>(.*?)</\\1>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+private val RE_ALINHAMENTO = Regex("(?:\\balign\\s*=\\s*[\"']?|text-align\\s*:\\s*)(left|center|right)", RegexOption.IGNORE_CASE)
+private val RE_INICIO_TITULO = Regex("^\\s*<h[1-6]\\b", RegexOption.IGNORE_CASE)
+
+private sealed interface Trecho
+private class TrechoTexto(val html: String) : Trecho {
+    /** O título ganha 20px em cima também logo depois de uma tabela (margens fundidas do CSS). */
+    val comecaComTitulo = RE_INICIO_TITULO.containsMatchIn(html)
+}
+private class TrechoTabela(val linhas: List<List<CelulaTabela>>) : Trecho
+private class CelulaTabela(val html: String, val cabecalho: Boolean, val alinhamento: TextAlign)
+
+/** Separa o HTML em trechos de texto e tabelas (<tr> de <thead> e <tbody>, na ordem). */
+private fun dividirTabelas(html: String): List<Trecho> {
+    val trechos = mutableListOf<Trecho>()
+    var pos = 0
+    fun texto(ate: Int) {
+        val t = html.substring(pos, ate).trim()
+        if (t.isNotEmpty()) trechos += TrechoTexto(t)
+    }
+    RE_TABELA.findAll(html).forEach { tabela ->
+        texto(tabela.range.first)
+        val linhas = RE_LINHA_TABELA.findAll(tabela.groupValues[1]).map { tr ->
+            RE_CELULA.findAll(tr.groupValues[1]).map { c ->
+                // th/td[align]: o marked escreve align="center|right" conforme o Markdown (:-:, --:)
+                val alinhamento = when (RE_ALINHAMENTO.find(c.groupValues[2])?.groupValues?.get(1)?.lowercase()) {
+                    "center" -> TextAlign.Center
+                    "right" -> TextAlign.Right
+                    else -> TextAlign.Left
+                }
+                CelulaTabela(c.groupValues[3].trim(), c.groupValues[1].equals("th", ignoreCase = true), alinhamento)
+            }.toList()
+        }.filter { it.isNotEmpty() }.toList()
+        if (linhas.isNotEmpty()) trechos += TrechoTabela(linhas)
+        pos = tabela.range.last + 1
+    }
+    texto(html.length)
+    return trechos.ifEmpty { listOf(TrechoTexto(html)) }
+}
+
+/** Larguras das colunas e alturas das linhas da última medição, para desenhar fundos e bordas. */
+private class GeometriaTabela {
+    var colunas by mutableStateOf(IntArray(0))
+    var linhas by mutableStateOf(IntArray(0))
+    var borda by mutableIntStateOf(1)
+}
 
 /**
- * O Html do Android não conhece <table>: o texto das células sairia todo colado. Cada tabela
- * vira um parágrafo com uma linha por <tr>, células separadas por " · " e as do cabeçalho
- * (<th>) em negrito. Célula vazia vira "–" para não deslocar as colunas. O texto vai dentro
- * de <tabelacentro>, que TextoHtml usa para centralizá-lo.
+ * .modal-texto table: bordas de 1px (--cor-borda-forte) em todas as células, cabeçalho em negrito
+ * sobre --cor-superficie-2, células com 8px × 12px de respiro, alinhadas em cima e com o
+ * alinhamento de cada coluna; texto em 0.9375rem com line-height 1.45. A tabela fica centralizada
+ * com a largura do conteúdo; se não couber, as colunas encolhem como no layout automático do
+ * navegador (cada uma entre a largura da palavra mais longa e a do texto inteiro) e, se nem
+ * assim couber, a tabela rola na horizontal.
  */
-private fun tabelasComoTexto(html: String): String = RE_TABELA.replace(html) { tabela ->
-    val linhas = RE_LINHA_TABELA.findAll(tabela.groupValues[1]).map { tr ->
-        RE_CELULA.findAll(tr.groupValues[1]).joinToString(" · ") { c ->
-            val conteudo = c.groupValues[2].trim().ifEmpty { "–" }
-            if (c.groupValues[1].equals("th", ignoreCase = true)) "<b>$conteudo</b>" else conteudo
+@Composable
+private fun TabelaHtml(linhas: List<List<CelulaTabela>>) {
+    val p = LocalPaleta.current
+    val espacamento = LocalEspacamento.current
+    val colunas = linhas.maxOf { it.size }
+    val estilo = TextStyle(
+        color = p.texto, fontSize = 15.sp, lineHeight = (15f * 1.45f).sp, fontFamily = FontFamily.Default,
+        letterSpacing = if (espacamento) 0.03.em else 0.em,
+        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+    )
+    val links = TextLinkStyles(SpanStyle(color = p.primaria))
+    val textos = remember(linhas, links) {
+        linhas.map { linha -> linha.map { AnnotatedString.fromHtml(it.html, linkStyles = links) } }
+    }
+    val geometria = remember { GeometriaTabela() }
+    val corBorda = p.bordaForte
+    val fundoCabecalho = p.superficie2
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        val disponivel = constraints.maxWidth
+        Layout(
+            content = {
+                linhas.forEachIndexed { l, linha ->
+                    for (c in 0 until colunas) {
+                        val celula = linha.getOrNull(c)
+                        Text(
+                            textos[l].getOrNull(c) ?: AnnotatedString(""),
+                            Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            style = estilo.copy(
+                                fontWeight = if (celula?.cabecalho == true) FontWeight.Bold else null,
+                                textAlign = celula?.alinhamento ?: TextAlign.Left,
+                            ),
+                        )
+                    }
+                }
+            },
+            modifier = Modifier.widthIn(max = maxWidth).horizontalScroll(rememberScrollState())
+                .drawBehind {
+                    val g = geometria
+                    if (g.colunas.size != colunas || g.linhas.size != linhas.size) return@drawBehind
+                    val b = g.borda.toFloat()
+                    // Fundo das células de cabeçalho (th), por baixo das bordas
+                    var y = b
+                    linhas.forEachIndexed { l, linha ->
+                        var x = b
+                        for (c in 0 until colunas) {
+                            if (linha.getOrNull(c)?.cabecalho == true) {
+                                drawRect(fundoCabecalho, Offset(x, y), Size(g.colunas[c].toFloat(), g.linhas[l].toFloat()))
+                            }
+                            x += g.colunas[c] + b
+                        }
+                        y += g.linhas[l] + b
+                    }
+                    // border-collapse: uma linha de 1px entre células vizinhas e em volta
+                    var yLinha = 0f
+                    drawRect(corBorda, Offset(0f, 0f), Size(size.width, b))
+                    g.linhas.forEach { h -> yLinha += h + b; drawRect(corBorda, Offset(0f, yLinha), Size(size.width, b)) }
+                    var xColuna = 0f
+                    drawRect(corBorda, Offset(0f, 0f), Size(b, size.height))
+                    g.colunas.forEach { w -> xColuna += w + b; drawRect(corBorda, Offset(xColuna, 0f), Size(b, size.height)) }
+                },
+        ) { medidas, _ ->
+            val b = 1.dp.roundToPx().coerceAtLeast(1)
+            val n = colunas
+            val minimas = IntArray(n)
+            val maximas = IntArray(n)
+            medidas.forEachIndexed { i, m ->
+                val c = i % n
+                minimas[c] = maxOf(minimas[c], m.minIntrinsicWidth(Constraints.Infinity))
+                maximas[c] = maxOf(maximas[c], m.maxIntrinsicWidth(Constraints.Infinity))
+            }
+            val util = disponivel - b * (n + 1)
+            val somaMin = minimas.sum()
+            val somaMax = maximas.sum()
+            val larguras = when {
+                somaMax <= util -> maximas
+                somaMin >= util -> minimas
+                // A sobra vai para as colunas na proporção do quanto cada uma ainda quer crescer
+                else -> IntArray(n) { c ->
+                    minimas[c] + ((maximas[c] - minimas[c]).toLong() * (util - somaMin) / (somaMax - somaMin)).toInt()
+                }
+            }
+            val colocaveis = medidas.mapIndexed { i, m -> m.measure(Constraints.fixedWidth(larguras[i % n])) }
+            val alturas = IntArray(linhas.size) { l -> (0 until n).maxOf { c -> colocaveis[l * n + c].height } }
+            geometria.colunas = larguras
+            geometria.linhas = alturas
+            geometria.borda = b
+            layout(larguras.sum() + b * (n + 1), alturas.sum() + b * (linhas.size + 1)) {
+                var y = b
+                for (l in linhas.indices) {
+                    var x = b
+                    for (c in 0 until n) {
+                        colocaveis[l * n + c].place(x, y)
+                        x += larguras[c] + b
+                    }
+                    y += alturas[l] + b
+                }
+            }
         }
-    }.filter { it.isNotEmpty() }.toList()
-    if (linhas.isEmpty()) "" else "<p><$TAG_TABELA>" + linhas.joinToString("<br>") + "</$TAG_TABELA></p>"
+    }
 }
 
 /**

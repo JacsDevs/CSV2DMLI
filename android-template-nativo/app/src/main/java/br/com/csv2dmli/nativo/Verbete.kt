@@ -24,6 +24,8 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -33,7 +35,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -51,13 +52,18 @@ import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -65,6 +71,7 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -262,7 +269,6 @@ fun Cartao(
 ) {
     val p = LocalPaleta.current
     val imagem = e.primeiraImagem?.takeIf { acoes.midias.existe(it) }
-    val pronuncia = e.pronuncias.firstOrNull()?.takeIf { acoes.midias.existe(it.arquivo) }
     val forma = RoundedCornerShape(Raios.normal)
     val nomeAcessivel = if (e.modoPortugues) "${e.destaque}, ${e.termo}" else e.termo + (if (e.traducaoPrincipal.isNotBlank()) ", ${e.traducaoPrincipal}" else "")
     Box(
@@ -277,21 +283,9 @@ fun Cartao(
                 }
                 if (e.modoPortugues) {
                     Text(textoFormatado(e.destaque), color = p.primaria, fontSize = tamanhoTermo, fontWeight = FontWeight.Bold, letterSpacing = (-0.2).sp, lineHeight = 1.3.em)
-                    Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            e.termo, color = p.texto, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, fontFamily = FonteVernaculo,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                        if (pronuncia != null) BotaoMidia(pronuncia.arquivo, pronuncia.video, acoes, "pronúncia de ${e.termo}", pequeno = true)
-                    }
+                    TermoDoCard(e, acoes, p.texto, 14.sp, FontWeight.SemiBold, TextUnit.Unspecified, Modifier.padding(top = 2.dp))
                 } else {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            e.termo, color = p.primaria, fontSize = tamanhoTermo, fontWeight = FontWeight.Bold, fontFamily = FonteVernaculo,
-                            lineHeight = 1.3.em, modifier = Modifier.weight(1f, fill = false),
-                        )
-                        if (pronuncia != null) BotaoMidia(pronuncia.arquivo, pronuncia.video, acoes, "pronúncia de ${e.termo}", pequeno = true)
-                    }
+                    TermoDoCard(e, acoes, p.primaria, tamanhoTermo, FontWeight.Bold, 1.3.em)
                     if (e.traducaoPrincipal.isNotBlank()) Text(textoFormatado(e.traducaoPrincipal), color = p.textoSecundario, fontSize = 14.sp, lineHeight = 1.55.em)
                 }
                 // Rodapé = classe gramatical, só com "Detalhes" (a transcrição fica na lista e no verbete)
@@ -412,6 +406,110 @@ fun Verbete(
     }
 }
 
+/**
+ * Termo seguido do botão de pronúncia, num texto só: o botão vai como conteúdo inline grudado
+ * na última palavra.
+ * Se o termo quebrar a linha, o botão o acompanha em vez de ficar na lateral, entre as linhas,
+ * como acontecia com Row { Text; Botão } (e um termo que ocupava a largura toda sumia com o botão).
+ * [respiro]: espaço entre o texto e o botão. Sem [midia] fica só o texto.
+ */
+@Composable
+private fun TextoComMidia(
+    texto: AnnotatedString, midia: Pronuncia?, acoes: AcoesMidia, descricao: String,
+    color: Color, fontSize: TextUnit, fontWeight: FontWeight, lineHeight: TextUnit, modifier: Modifier = Modifier,
+    fontFamily: FontFamily? = null, letterSpacing: TextUnit = TextUnit.Unspecified, pequeno: Boolean = false, respiro: Dp = 8.dp,
+) {
+    // O WORD JOINER (U+2060) proíbe a quebra entre a palavra e o placeholder: sem ele o Android
+    // pode quebrar ali e deixar o botão sozinho na linha de baixo. Ele também serve de texto do
+    // placeholder, no lugar do "\uFFFD" padrão, que o leitor de tela anunciaria no título.
+    val completo = if (midia == null) texto else buildAnnotatedString {
+        append(texto); append('\u2060'); appendInlineContent(ID_BOTAO_MIDIA, alternateText = "\u2060")
+    }
+    val inline = if (midia == null) emptyMap() else mapOf(ID_BOTAO_MIDIA to botaoInline(midia, acoes, descricao, pequeno, respiro))
+    Text(
+        completo, color = color, fontSize = fontSize, fontWeight = fontWeight, fontFamily = fontFamily, lineHeight = lineHeight,
+        letterSpacing = letterSpacing, inlineContent = inline, modifier = modifier,
+    )
+}
+
+private const val ID_BOTAO_MIDIA = "botao-midia"
+
+/** Botão de mídia como conteúdo inline do texto, com [respiro] antes dele. */
+@Composable
+private fun botaoInline(midia: Pronuncia, acoes: AcoesMidia, descricao: String, pequeno: Boolean, respiro: Dp): InlineTextContent {
+    // Placeholder em sp convertido da medida em dp: não cresce com a escala de fonte (o botão é em dp)
+    val lado = if (pequeno) 28.dp else 34.dp
+    val (largura, altura) = with(LocalDensity.current) { (respiro + lado).toSp() to lado.toSp() }
+    return InlineTextContent(Placeholder(largura, altura, PlaceholderVerticalAlign.TextCenter)) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
+            BotaoMidia(midia.arquivo, midia.video, acoes, descricao, pequeno)
+        }
+    }
+}
+
+/**
+ * Termo do card (.card-termo-parte): as variantes correm num texto só, cada uma com o seu botão
+ * de pronúncia grudado na última palavra dela (a pronúncia i é a da variante i). Texto único e
+ * não FlowRow porque a fileira de cards mede a altura pelo intrínseco, que o FlowRow erra quando
+ * o texto quebra (o card cortava o termo). A linha pode quebrar entre as palavras e entre o botão
+ * de uma variante e o "~" da seguinte; o "~" fica com a variante que ele abre.
+ */
+@Composable
+private fun TermoDoCard(
+    e: Entrada, acoes: AcoesMidia, cor: Color, tamanho: TextUnit, peso: FontWeight, alturaLinha: TextUnit,
+    modifier: Modifier = Modifier,
+) {
+    val partes = e.partesTermo
+    val midias = partes.indices.map { i -> e.pronuncias.getOrNull(i)?.takeIf { acoes.midias.existe(it.arquivo) } }
+    val texto = buildAnnotatedString {
+        partes.forEachIndexed { i, parte ->
+            if (i > 0) {
+                append(' ')
+                withStyle(SpanStyle(color = cor.copy(alpha = cor.alpha * 0.5f))) { append("~") }
+                append('\u00A0')
+            }
+            append(parte)
+            // WORD JOINER: proíbe a quebra entre a palavra e o botão (ver TextoComMidia)
+            if (midias[i] != null) { append('\u2060'); appendInlineContent("$ID_BOTAO_MIDIA-$i", alternateText = "\u2060") }
+        }
+    }
+    val inline = buildMap {
+        midias.forEachIndexed { i, m -> if (m != null) put("$ID_BOTAO_MIDIA-$i", botaoInline(m, acoes, "pronúncia de ${partes[i]}", pequeno = true, respiro = 6.dp)) }
+    }
+    Text(
+        texto, color = cor, fontSize = tamanho, fontWeight = peso, fontFamily = FonteVernaculo, lineHeight = alturaLinha,
+        inlineContent = inline, modifier = modifier,
+    )
+}
+
+/**
+ * Termo do verbete com as variantes ("yõ ~ yõtam"), cada uma com o seu botão de pronúncia logo
+ * depois dela (.dict-termo-parte): a pronúncia i é a da variante i. As variantes quebram entre si;
+ * o "~" abre a variante e desce junto com ela. [titulo]: cada variante é um título para o leitor de tela.
+ */
+@Composable
+private fun VariantesComMidia(
+    e: Entrada, acoes: AcoesMidia, cor: Color, tamanho: TextUnit, peso: FontWeight, alturaLinha: TextUnit,
+    modifier: Modifier = Modifier, titulo: Boolean = false,
+) {
+    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        e.partesTermo.forEachIndexed { i, parte ->
+            val texto = buildAnnotatedString {
+                if (i > 0) {
+                    withStyle(SpanStyle(color = cor.copy(alpha = cor.alpha * 0.5f))) { append("~") }
+                    append('\u00A0')
+                }
+                append(parte)
+            }
+            TextoComMidia(
+                texto, e.pronuncias.getOrNull(i)?.takeIf { acoes.midias.existe(it.arquivo) }, acoes, "pronúncia de $parte",
+                color = cor, fontSize = tamanho, fontWeight = peso, fontFamily = FonteVernaculo, lineHeight = alturaLinha,
+                modifier = Modifier.align(Alignment.CenterVertically).then(if (titulo) Modifier.semantics { heading() } else Modifier),
+            )
+        }
+    }
+}
+
 /** .dict-header: tradução em destaque (português), termo com as variantes, pílulas e descrição. */
 @Composable
 private fun CabecalhoVerbete(
@@ -438,21 +536,7 @@ private fun CabecalhoVerbete(
                     modifier = Modifier.semantics { heading() },
                 )
             }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                partes.forEachIndexed { i, parte ->
-                    // .dict-termo-parte: o "~" abre a variante e desce junto com ela ao quebrar a linha
-                    Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (i > 0) Text("~", color = cor, fontSize = tamanho, fontWeight = peso, fontFamily = FonteVernaculo, modifier = Modifier.alpha(0.5f))
-                        Text(
-                            parte, color = cor, fontSize = tamanho, fontWeight = peso, fontFamily = FonteVernaculo, lineHeight = 1.25.em,
-                            modifier = if (e.modoPortugues) Modifier else Modifier.semantics { heading() },
-                        )
-                        e.pronuncias.getOrNull(i)?.takeIf { acoes.midias.existe(it.arquivo) }?.let {
-                            BotaoMidia(it.arquivo, it.video, acoes, "pronúncia de $parte")
-                        }
-                    }
-                }
-            }
+            VariantesComMidia(e, acoes, cor, tamanho, peso, 1.25.em, titulo = !e.modoPortugues)
             if (categoria || classe || adicionais.isNotEmpty() || ipas.isNotEmpty()) {
                 FlowRow(
                     Modifier.padding(top = 6.dp),
