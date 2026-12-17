@@ -5,6 +5,15 @@
 #import "/in-dexter.typ": *
 #import "/cmarker.typ": *
 
+// Tabelas do Markdown (introdução e licença, via cmarker) centralizadas na página. Não dá
+// para usar align(center): o cmarker gera align: auto nas colunas sem alinhamento definido,
+// e elas herdariam o centro, centralizando também o texto das células. A tabela é medida e
+// recebe à esquerda metade do espaço que sobra.
+#show table: it => layout(area => {
+  let largura = measure(it, width: area.width).width
+  pad(left: calc.max(0pt, (area.width - largura) / 2), it)
+})
+
 // ============================================
 // CONFIGURAÇÃO GLOBAL
 // ============================================

@@ -526,14 +526,30 @@ private fun TextoHtml(html: String, tamanho: Float = 16f, monoespacado: Boolean 
             // Margens de bloco: p, ul e ol têm 12px embaixo (e as listas em cima); os títulos não
             // (reset * { margin: 0 }). Um marcador vazio registra onde cada bloco termina
             val fimBlocos = mutableListOf<Int>()
-            val fonte = html.replace(Regex("(</(p|ul|ol)>)", RegexOption.IGNORE_CASE), "$1<espbloco></espbloco>")
+            val fonte = tabelasComoTexto(html)
+                .replace(Regex("(</(p|ul|ol)>)", RegexOption.IGNORE_CASE), "$1<espbloco></espbloco>")
                 .replace(Regex("(<(ul|ol)[\\s>])", RegexOption.IGNORE_CASE), "<espbloco></espbloco>$1")
                 // <code> em fonte monoespaçada, como no navegador (o Html do Android só conhece <tt>)
                 .replace(Regex("<(/?)code\\b[^>]*>", RegexOption.IGNORE_CASE), "<$1tt>")
+            // Trechos das tabelas (tabelasComoTexto), para centralizar
+            val tabelas = mutableListOf<IntRange>()
+            var inicioTabela = -1
             val marcador = Html.TagHandler { abrindo, tag, saida, _ ->
                 if (abrindo && tag.equals("espbloco", ignoreCase = true)) fimBlocos += saida.length
+                if (tag.equals(TAG_TABELA, ignoreCase = true)) {
+                    if (abrindo) inicioTabela = saida.length
+                    else if (inicioTabela >= 0) { tabelas += inicioTabela until saida.length; inicioTabela = -1 }
+                }
             }
             val texto = SpannableStringBuilder(HtmlCompat.fromHtml(fonte, HtmlCompat.FROM_HTML_MODE_COMPACT, null, marcador).trimEnd())
+            // Tabelas centralizadas, como no HTML e no PDF (cada linha da tabela é um parágrafo)
+            tabelas.forEach { t ->
+                val fim = minOf(t.last + 1, texto.length)
+                if (t.first < fim) texto.setSpan(
+                    android.text.style.AlignmentSpan.Standard(android.text.Layout.Alignment.ALIGN_CENTER),
+                    t.first, fim, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                )
+            }
             // Tamanhos dos títulos como os do navegador (h1 2em, h2 1.5em, h3 1.17em...), no lugar
             // dos do Android (1.5, 1.4, 1.3...)
             val tamanhosTitulo = mapOf(1.5f to 2f, 1.4f to 1.5f, 1.3f to 1.17f, 1.2f to 1f, 1.1f to 0.83f, 1f to 0.67f)
@@ -569,6 +585,28 @@ private fun TextoHtml(html: String, tamanho: Float = 16f, monoespacado: Boolean 
         },
         modifier = Modifier.fillMaxWidth(),
     )
+}
+
+/** Tag própria que envolve o texto de cada tabela, para TextoHtml centralizá-lo. */
+private const val TAG_TABELA = "tabelacentro"
+private val RE_TABELA = Regex("<table\\b[^>]*>(.*?)</table>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+private val RE_LINHA_TABELA = Regex("<tr\\b[^>]*>(.*?)</tr>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+private val RE_CELULA = Regex("<(th|td)\\b[^>]*>(.*?)</\\1>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+
+/**
+ * O Html do Android não conhece <table>: o texto das células sairia todo colado. Cada tabela
+ * vira um parágrafo com uma linha por <tr>, células separadas por " · " e as do cabeçalho
+ * (<th>) em negrito. Célula vazia vira "–" para não deslocar as colunas. O texto vai dentro
+ * de <tabelacentro>, que TextoHtml usa para centralizá-lo.
+ */
+private fun tabelasComoTexto(html: String): String = RE_TABELA.replace(html) { tabela ->
+    val linhas = RE_LINHA_TABELA.findAll(tabela.groupValues[1]).map { tr ->
+        RE_CELULA.findAll(tr.groupValues[1]).joinToString(" · ") { c ->
+            val conteudo = c.groupValues[2].trim().ifEmpty { "–" }
+            if (c.groupValues[1].equals("th", ignoreCase = true)) "<b>$conteudo</b>" else conteudo
+        }
+    }.filter { it.isNotEmpty() }.toList()
+    if (linhas.isEmpty()) "" else "<p><$TAG_TABELA>" + linhas.joinToString("<br>") + "</$TAG_TABELA></p>"
 }
 
 /**
