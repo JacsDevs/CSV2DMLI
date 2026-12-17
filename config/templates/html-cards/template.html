@@ -1055,6 +1055,31 @@
             padding: 22px 20px;
             /* Ao rolar até uma relação, não esconder a entrada sob a app bar e o título fixo */
             scroll-margin-top: calc(var(--app-bar-h) + 4.75rem);
+            /* A borda verde passa a ser desenhada pelos pseudo-elementos (curva + traço);
+               a borda real fica transparente para não alterar o layout. */
+            border-left-color: transparent;
+        }
+        /* Borda esquerda com curva de 20px no canto inferior */
+        .modo-lista .entrada_lexical::before {
+            content: "";
+            position: absolute;
+            left: -3px; top: 0; bottom: 0;
+            width: 20px;
+            box-sizing: border-box;
+            border-left: 2px solid var(--cor-primaria);
+            border-bottom: 2px solid var(--cor-primaria);
+            border-bottom-left-radius: 20px;
+            pointer-events: none;
+        }
+        /* Continuação da curva: traço que some em gradiente */
+        .modo-lista .entrada_lexical::after {
+            content: "";
+            position: absolute;
+            left: 17px; bottom: 0;
+            width: 45%;
+            height: 2px;
+            background: linear-gradient(to right, var(--cor-primaria), transparent);
+            pointer-events: none;
         }
         .entrada_lexical[tabindex="-1"]:focus { outline: none; }
         .entrada_lexical.rel-alvo { animation: rel-alvo-destaque 1.6s ease-out; }
@@ -1146,6 +1171,18 @@
         .dict-examples-list { margin: 12px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--cor-borda); }
         .dict-example-item { padding: 12px 0; border-bottom: 1px solid var(--cor-borda); }
         .dict-example-item:last-child { border-bottom: none; }
+        /* Modo lista: as linhas internas competiam com a borda curva da entrada. Sai a linha entre
+           exemplos (e a das relações, mais abaixo); a de antes dos exemplos vira um sublinhado do
+           significado, do tamanho do texto dele. */
+        .modo-lista .dict-example-item { border-bottom: none; }
+        .modo-lista .dict-examples-list { margin-top: 0; border-top: none; }
+        .modo-lista .dict-sense-header:has(+ .dict-examples-list) {
+            width: fit-content;
+            max-width: 100%;
+            margin-bottom: 0;
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--cor-borda);
+        }
         /* Exemplo em peso regular: mesma serifada e cor do headword, então o negrito
            o fazia parecer um segundo título */
         .dict-ex-source {
@@ -1225,6 +1262,7 @@
             font-size: 0.875rem;
             color: var(--cor-texto-secundario);
         }
+        .modo-lista .dict-relacoes { border-top: none; }
         .dict-rel-linha { margin: 2px 0; }
         .dict-rel-rotulo { font-weight: 700; margin-right: 6px; }
         .dict-rel-link, .dict-rel-termo { color: var(--cor-primaria); font-weight: 500; }

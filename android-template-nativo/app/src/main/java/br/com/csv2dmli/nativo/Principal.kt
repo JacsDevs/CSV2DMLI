@@ -80,10 +80,13 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
@@ -1071,7 +1074,27 @@ private fun VerbeteLista(
         // margin-bottom: 20px do .entrada_lexical (nada acima: o verbete encosta no título)
         Modifier.fillMaxWidth().padding(bottom = 20.dp)
             .background(p.primaria.copy(alpha = 0.14f * brilho))
-            .drawBehind { drawRect(p.primaria, size = size.copy(width = 3.dp.toPx())) },
+            .drawBehind {
+                // Faixa na primária com curva de 20dp no canto inferior esquerdo e, do fim da
+                // curva, um traço que some em gradiente até ~metade (::before/::after do HTML).
+                val traco = 2.dp.toPx()
+                val raio = minOf(20.dp.toPx(), size.height / 2f)
+                val meio = traco / 2f
+                val faixa = Path().apply {
+                    moveTo(meio, 0f)
+                    lineTo(meio, size.height - raio)
+                    arcTo(
+                        Rect(meio, size.height - 2f * raio + meio, 2f * raio - meio, size.height - meio),
+                        startAngleDegrees = 180f, sweepAngleDegrees = -90f, forceMoveTo = false,
+                    )
+                }
+                drawPath(faixa, p.primaria, style = Stroke(width = traco))
+                val fimTraco = raio + size.width * 0.45f
+                drawRect(
+                    Brush.horizontalGradient(listOf(p.primaria, Color.Transparent), startX = raio, endX = fimTraco),
+                    topLeft = Offset(raio, size.height - traco), size = Size(fimTraco - raio, traco),
+                )
+            },
     ) {
         Verbete(
             e, LugarVerbete.LISTA, detalhes, mostrarCategoria = organizarAZ, acoes = acoes, navegar = navegar,

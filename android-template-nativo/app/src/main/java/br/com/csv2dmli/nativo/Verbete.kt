@@ -406,9 +406,9 @@ fun Verbete(
         // Na lista, o marcador de salvar fica no canto: o cabeçalho não passa por baixo dele
         CabecalhoVerbete(e, lugar, detalhes, mostrarCategoria, acoes, if (lugar == LugarVerbete.LISTA) 52.dp else 0.dp)
         e.acepcoes.forEachIndexed { i, a ->
-            Sentido(a, if (e.acepcoes.size > 1) "${i + 1}." else "", acoes, navegar, chave = "${e.chave}#$i")
+            Sentido(a, if (e.acepcoes.size > 1) "${i + 1}." else "", acoes, navegar, chave = "${e.chave}#$i", lista = lugar == LugarVerbete.LISTA)
         }
-        if (e.relacoes.isNotEmpty()) Relacoes(e.relacoes, abrirRelacao)
+        if (e.relacoes.isNotEmpty()) Relacoes(e.relacoes, abrirRelacao, lista = lugar == LugarVerbete.LISTA)
     }
 }
 
@@ -488,12 +488,20 @@ private fun ChipIpa(ipa: String) {
 
 /** Acepção (.dict-sense-card): número, tradução e definição, exemplos, mídias, notas e textos. */
 @Composable
-private fun Sentido(a: Acepcao, numero: String, acoes: AcoesMidia, navegar: (Tela) -> Unit, chave: String) {
+private fun Sentido(a: Acepcao, numero: String, acoes: AcoesMidia, navegar: (Tela) -> Unit, chave: String, lista: Boolean = false) {
     val p = LocalPaleta.current
+    // Modo lista: a linha de antes dos exemplos vira um sublinhado do significado, do tamanho do
+    // texto (a FlowRow mede só o conteúdo), e some a linha entre exemplos — competiam com a borda curva.
+    val sublinharSignificado = lista && a.exemplos.isNotEmpty()
     Column {
         if (numero.isNotEmpty() || a.traducao.isNotBlank() || a.descricao.isNotBlank()) {
             FlowRow(
-                Modifier.padding(bottom = 12.dp),
+                Modifier.then(
+                    if (sublinharSignificado) Modifier.drawBehind {
+                        val y = size.height - 0.5.dp.toPx()
+                        drawLine(p.borda, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
+                    } else Modifier,
+                ).padding(bottom = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 if (numero.isNotEmpty()) Text(numero, color = p.acentoForte, fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -504,11 +512,16 @@ private fun Sentido(a: Acepcao, numero: String, acoes: AcoesMidia, navegar: (Tel
             }
         }
         if (a.exemplos.isNotEmpty()) {
-            Column(Modifier.fillMaxWidth().drawBehind { drawLine(p.borda, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }) {
+            Column(
+                Modifier.fillMaxWidth().then(
+                    if (sublinharSignificado) Modifier
+                    else Modifier.drawBehind { drawLine(p.borda, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) },
+                ),
+            ) {
                 a.exemplos.forEachIndexed { i, ex ->
                     Column(
                         Modifier.fillMaxWidth().then(
-                            if (i < a.exemplos.lastIndex) Modifier.drawBehind {
+                            if (!lista && i < a.exemplos.lastIndex) Modifier.drawBehind {
                                 drawLine(p.borda, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
                             } else Modifier,
                         ).padding(vertical = 12.dp),
@@ -641,11 +654,12 @@ private fun LinhaFrase(f: Frase, chave: String, acoes: AcoesMidia) {
  * leva ao verbete dele.
  */
 @Composable
-private fun Relacoes(grupos: List<GrupoRelacao>, abrir: (String) -> Unit) {
+private fun Relacoes(grupos: List<GrupoRelacao>, abrir: (String) -> Unit, lista: Boolean = false) {
     val p = LocalPaleta.current
     Column(
         Modifier.padding(top = 14.dp).fillMaxWidth()
-            .drawBehind { drawLine(p.borda, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }
+            // Modo lista: sem a linha de cima (competia com a borda curva); o espaço fica
+            .then(if (lista) Modifier else Modifier.drawBehind { drawLine(p.borda, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) })
             .padding(top = 14.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
