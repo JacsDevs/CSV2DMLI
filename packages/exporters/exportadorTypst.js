@@ -64,7 +64,7 @@ class ExportadorTypst extends ExportadorBase {
 
             // Fallback de emergência
             if (!this.templatePrincipal) {
-                this.templatePrincipal = `// Template de emergência Typst\n#set page(paper: "a4", margin: (x: 2cm, y: 2.5cm))\n#set text(font: "Linux Libertine", size: 11pt)\n\n= {{ metadados.pdf }}\n#align(center)[#text(size: 1.2em)[_ {{ metadados.autor }} _]]\n\n#v(1em)\n\n{{ corpo_dicionario }}`;
+                this.templatePrincipal = `// Template de emergência Typst\n#set page(paper: "a4", margin: (x: 2cm, y: 2.5cm))\n#set text(font: "Linux Libertine", size: 11pt)\n#set smartquote(enabled: false)\n\n= {{ metadados.pdf }}\n#align(center)[#text(size: 1.2em)[_ {{ metadados.autor }} _]]\n\n#v(1em)\n\n{{ corpo_dicionario }}`;
             }
         } catch (e) {
             console.warn('⚠️ Erro ao carregar templates Typst', e);

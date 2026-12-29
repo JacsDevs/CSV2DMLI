@@ -47,6 +47,8 @@
   region: "BR",
   fallback: true
 )
+// Mantém aspas retas (' e ") sem converter para aspas curvas/fecha-aspas
+#set smartquote(enabled: false)
 #set par(justify: true, leading: 0.65em, spacing: 1em, first-line-indent: 0pt)
 
 // Títulos: um só estilo para o documento inteiro (pré-textuais, categorias do
@@ -280,7 +282,7 @@
 // Texto corrido: recuo na primeira linha para marcar o início de cada parágrafo
 #[
   #set par(first-line-indent: 1em)
-  #render(texto_markdown.text)
+  #render(texto_markdown.text, smart-punctuation: false)
 ]
 // [INTRODUCAO-FIM]
 
@@ -294,7 +296,7 @@
 
 #[
   #set par(first-line-indent: 1em)
-  #render(texto_licenca.text)
+  #render(texto_licenca.text, smart-punctuation: false)
 ]
 // [LICENCA-FIM]
 

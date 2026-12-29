@@ -59,3 +59,13 @@ test('Typst: fallback sem templateEntrada também usa escape de string em <dict-
 
     assert.ok(typ.includes('#metadata("pira; \\"x\\"") <dict-word>'), typ);
 });
+
+test('Typst: template desativa smartquote e smart-punctuation do cmarker para preservar aspas retas', () => {
+    const template = readFileSync(new URL('../config/templates/typst/template.typ', import.meta.url), 'utf8');
+    assert.match(template, /#set\s+smartquote\s*\(\s*enabled:\s*false\s*\)/);
+    const chamadasRender = template.match(/#render\([^)]*\)/g) || [];
+    assert.ok(chamadasRender.length >= 2, 'esperava chamadas #render() para Introdução e Licença');
+    for (const chamada of chamadasRender) {
+        assert.match(chamada, /smart-punctuation:\s*false/, chamada);
+    }
+});
