@@ -86,6 +86,19 @@ class ExportadorTypst extends ExportadorBase {
     }
 
     /**
+     * Escapa texto para string literal do Typst ("..."), usada em #index("...") e #metadata("...").
+     * Dentro de aspas o Typst só interpreta \\, \", \n, \r, \t e \u{...}; escapes de markup
+     * (como \; ou \?) manteriam a barra invertida visível no PDF.
+     */
+    escaparStringTypst(texto) {
+        if (!texto) return '';
+        return String(texto)
+            .replace(/\\/g, '\\\\')
+            .replace(/"/g, '\\"')
+            .replace(/\r\n?|\n/g, ' ');
+    }
+
+    /**
      * Índice "nome do arquivo em minúsculas" -> nome real, das imagens do VFS.
      * O CompiladorPdf injeta cada imagem em /foto/<nome real>, então este é o
      * único caminho que o Typst consegue ler.
@@ -127,12 +140,13 @@ class ExportadorTypst extends ExportadorBase {
 
     gerarEntradaTypst(entrada) {
         const dados = this.extrairDadosEntrada(entrada);
+        const termoOriginal = dados.TERMO_PARENT;
         dados.TERMO = this.escaparTypst(dados.TERMO);
-        dados.TERMO_PARENT = this.escaparTypst(dados.TERMO_PARENT);
+        dados.TERMO_PARENT = this.escaparStringTypst(dados.TERMO_PARENT);
         dados.CLASSE = this.escaparTypst(dados.CLASSE);
         dados.FONEMICA = this.escaparTypst(dados.FONEMICA);
         dados.FONETICA = this.escaparTypst(dados.FONETICA);
-        dados.INDEX = this.escaparTypst(dados.INDEX);
+        dados.INDEX = this.escaparStringTypst(dados.INDEX);
         dados.ITENS_RELACIONADOS = this.escaparTypst(dados.ITENS_RELACIONADOS);
         dados.RELACOES = this.escaparRelacoes(dados.RELACOES, (t) => this.escaparTypst(t));
         // Bloco {{#SEPARADOR}} do entrada.typ: linha divisória entre verbetes
@@ -164,7 +178,7 @@ class ExportadorTypst extends ExportadorBase {
             TRADUCAO: this.escaparTypst(s.TRADUCAO),
             DESCRICAO: this.escaparTypst(s.DESCRICAO),
             EXEMPLOS: s.EXEMPLOS.map(e => ({ TRANS: this.escaparTypst(e.TRANS), TRAD: this.escaparTypst(e.TRAD) })),
-            IMAGENS: this.filtrarImagensDisponiveis(s.IMAGENS, dados.TERMO_PARENT),
+            IMAGENS: this.filtrarImagensDisponiveis(s.IMAGENS, termoOriginal),
             TEXTOS_ESTRUTURADOS: (s.TEXTOS_ESTRUTURADOS || []).map(escaparTextoTypst)
         }));
         
@@ -179,7 +193,7 @@ class ExportadorTypst extends ExportadorBase {
         }
         
         // Metadados embutidos para formar o cabeçalho dinâmico do documento em caso de fallback emergencial
-        let typ = `\n#v(0.75em, weak: true)\n#metadata("${dados.TERMO}") <dict-word>\n#block[*${dados.TERMO}*`;
+        let typ = `\n#v(0.75em, weak: true)\n#metadata("${dados.TERMO_PARENT}") <dict-word>\n#block[*${dados.TERMO}*`;
         if (dados.CLASSE) typ += ` _${dados.CLASSE}_`;
         dados.SIGNIFICADOS.forEach(s => typ += ` ${s.TRADUCAO}`);
 
